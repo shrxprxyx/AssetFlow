@@ -434,6 +434,7 @@ Base URL: `/api` (route handlers under `src/app/api/`). Sessions use NextAuth's 
 
 | Method | Route | Who | Purpose |
 |---|---|---|---|
+| `GET` / `POST` | `/api/auth/[...nextauth]` | Public | Auth.js handler: sign-in with email and password, session, sign-out |
 | `POST` | `/api/auth/signup` | Public | Creates an Employee account only |
 | `POST` | `/api/auth/verify-email` | Public | Confirms the address from the emailed link (single use, 24 h) |
 | `POST` | `/api/auth/resend-verification` | Public | Sends a new link; answers the same whether or not the account exists; one email a minute per account |
@@ -443,6 +444,11 @@ Base URL: `/api` (route handlers under `src/app/api/`). Sessions use NextAuth's 
 | `POST` | `/api/employees/:id/promote` | Admin | The only place a role is assigned |
 | `POST` | `/api/employees/:id/department` | Admin | Move an employee to a department |
 | `PATCH` | `/api/employees/:id/status` | Admin | Deactivate or reactivate an account (revokes its sessions). Deactivating is refused (`409 user_has_work`) while they hold assets or are the technician on open maintenance; their department headship is cleared |
+| `GET` | `/api/employees` | Admin, Asset Manager, Dept Head | Employee directory, paginated; a Department Head sees only their own department |
+| `GET` | `/api/me` | Signed in | The caller's current role and status from the database (401 when the account is inactive) |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/departments` | Signed in (read) / Admin (write) | List departments; create, edit and deactivate with optional head and parent |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/asset-categories` | Signed in (read) / Admin, Asset Manager (write) | Categories with their custom field definitions; a category in use cannot be deleted |
+| `GET` | `/api/resources` | Signed in | Bookable assets for the booking screen; ones that can't be booked right now are left out |
 | `GET` | `/api/assets` | Signed in | Only the assets your role may see (see User roles); paginated; `?q=` searches tag, name, serial and location (case-insensitive), plus `categoryId`, `departmentId` and `status` filters |
 | `GET` | `/api/assets/lookup` | Signed in | `?q=` (at least 2 characters) finds any asset by tag or name, up to 20, showing only `id`, `assetTag`, `name`, `status` and `heldByMe`; optional `status` filter. For the transfer-request and maintenance forms |
 | `POST` | `/api/assets` | Admin, Asset Manager | Register an asset (optional `departmentId`, must be an active department) |
@@ -454,15 +460,17 @@ Base URL: `/api` (route handlers under `src/app/api/`). Sessions use NextAuth's 
 | `POST` | `/api/allocations/:id/return` | Holder / manager | Marks returned, records condition, asset back to `AVAILABLE` |
 | `POST` | `/api/allocations/transfer` | Signed in | Request a transfer (managers' own requests are approved immediately) |
 | `PATCH` | `/api/transfers/:id` | Approvers / requester | `{ "action": "approve" \| "reject" \| "cancel" }` |
+| `GET` | `/api/transfers` | Signed in | Transfer requests you are involved in or responsible for; `?status=PENDING\|ALL` |
 | `GET` / `POST` | `/api/bookings` | Signed in | Day view (`?resourceId=` plus `from` and `to` for the viewer's own day, at most 48 h; or `date=YYYY-MM-DD` for that day in UTC) / book (not in the past, max 12 h, `409 booking_overlap`) |
 | `PATCH` | `/api/bookings/:id` | Booker, Admin, Asset Manager | Reschedule a booking that has not started; same overlap rules; re-arms the reminder |
 | `DELETE` | `/api/bookings/:id` | Booker, Admin, Asset Manager | Cancel an upcoming or in-progress booking |
 | `GET` / `POST` | `/api/maintenance-requests` | Signed in | List / raise |
 | `PATCH` | `/api/maintenance-requests/:id` | Managers, assigned technician | Approve, reject, assign, start, resolve |
-| `GET` / `POST` | `/api/audit-cycles` | Admin (create) | Cycles; create takes `auditorIds` and, for `LOCATION` scope, `scopeLocation` |
+| `GET` / `POST` | `/api/audit-cycles` | Admin, Asset Manager, Dept Head (read) / Admin (create) | Cycles (a Department Head sees only those they audit); create takes `auditorIds` and, for `LOCATION` scope, `scopeLocation` |
+| `GET` | `/api/audit-cycles/:id` | Admin, Asset Manager, Dept Head (assigned) | One cycle with its checklist, auditors and what the caller may do |
 | `POST` / `DELETE` | `/api/audit-cycles/:id/auditors` | Admin | Add auditors / remove one (`?auditorId=`); one must remain |
 | `PATCH` | `/api/audit-cycles/:id/findings` | Assigned auditors | Verified / Missing / Damaged; the asset must be in scope |
-| `GET` | `/api/audit-cycles/:id/discrepancies` | Admin, Asset Manager, Dept Head | Flagged assets, who flagged them, decision status |
+| `GET` | `/api/audit-cycles/:id/discrepancies` | Admin, Asset Manager, Dept Head (assigned) | Flagged assets, who flagged them, decision status |
 | `PATCH` | `/api/audit-cycles/:id/findings/:findingId/resolution` | Admin, Asset Manager | `{ decision: APPROVED \| REJECTED }` |
 | `POST` | `/api/audit-cycles/:id/close` | Admin | Needs every flagged finding decided; approved Missing becomes Lost |
 | `POST` | `/api/uploads` | Signed in | Upload a photo (multipart `file`, JPEG/PNG/WebP, max 5 MB); returns `{ url }` |

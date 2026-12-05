@@ -176,7 +176,7 @@ export async function assignTechnician(
     throw fail(409, "invalid_transition", "A technician can only be assigned to an approved request");
   }
 
-  // There is no foreign key on technicianId, so check the person really exists.
+  // The foreign key only proves the person exists, so also check they are active.
   const technician = await prisma.user.findUnique({
     where: { id: technicianId },
     select: { status: true },
