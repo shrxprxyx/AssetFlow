@@ -118,7 +118,7 @@ const LIFECYCLE_ACTIONS: Record<AssetStatus, LifecycleAction[]> = {
   ALLOCATED: [MARK_LOST],
   RESERVED: [MARK_LOST],
   UNDER_MAINTENANCE: [MARK_LOST],
-  LOST: [{ target: "AVAILABLE", label: "Mark found" }],
+  LOST: [{ target: "AVAILABLE", label: "Mark found" }, { target: "RETIRED", label: "Retire" }],
   RETIRED: [{ target: "DISPOSED", label: "Dispose", danger: true }],
   DISPOSED: [],
 };

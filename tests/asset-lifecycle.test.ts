@@ -172,6 +172,14 @@ describe("asset lifecycle", () => {
     }
   });
 
+  it("a lost asset can be retired and then disposed, not disposed directly", async () => {
+    const asset = await createAsset({ status: "LOST" });
+
+    expect((await setTo(asset.id, "DISPOSED")).body.error).toBe("invalid_transition");
+    expect((await setTo(asset.id, "RETIRED")).body.asset.status).toBe("RETIRED");
+    expect((await setTo(asset.id, "DISPOSED")).body.asset.status).toBe("DISPOSED");
+  });
+
   it("cannot retire an asset that is allocated or under maintenance, or dispose one that isn't retired", async () => {
     const allocated = await createAsset({ status: "ALLOCATED" });
     const maintenance = await createAsset({ status: "UNDER_MAINTENANCE" });

@@ -118,6 +118,7 @@ export async function updateAsset(
      AVAILABLE / RESERVED / ALLOCATED / UNDER_MAINTENANCE -> LOST
      AVAILABLE -> RETIRED
      LOST      -> AVAILABLE   (found again)
+     LOST      -> RETIRED     (given up on; then it can be disposed)
      RETIRED   -> DISPOSED
 ===================================================== */
 
@@ -128,7 +129,7 @@ const ALLOWED_MOVES: Record<string, string[]> = {
   RESERVED: ["LOST"],
   ALLOCATED: ["LOST"],
   UNDER_MAINTENANCE: ["LOST"],
-  LOST: ["AVAILABLE"],
+  LOST: ["AVAILABLE", "RETIRED"],
   RETIRED: ["DISPOSED"],
   DISPOSED: [],
 };

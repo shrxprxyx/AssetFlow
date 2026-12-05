@@ -349,6 +349,7 @@ Available --> Lost
 Allocated --> Lost
 UnderMaintenance --> Lost
 Lost --> Available: found
+Lost --> Retired: given up on
 Disposed --> [*]
 ```
 
