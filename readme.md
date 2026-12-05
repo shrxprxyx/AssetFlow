@@ -374,7 +374,7 @@ The bell opens one `EventSource` to `GET /api/notifications/stream`. Whenever no
 
 ### Category custom fields
 
-A category can list extra fields for its assets (Screen 3, Tab B of the problem statement), for example "Warranty (months)" on Electronics. Each field has a name, a type (text, number or date) and a required flag, and keeps a stable `key` so renaming it never loses saved values. Admins and Asset Managers set them when creating a category or with **Edit fields**; the asset form then shows those fields for the chosen category.
+A category can list extra fields for its assets (Screen 3, Tab B of the problem statement), for example "Warranty (months)" on Electronics. Each field has a name, a type (text, number or date) and a required flag, and keeps a stable `key` so renaming it never loses saved values. Admins set them in Organization Setup, when creating a category or with **Edit fields** (the API also accepts Asset Managers); the asset form then shows those fields for the chosen category.
 
 - **Checked on the server.** `POST /api/assets` and `PATCH /api/assets/:id` check `customValues` against the category: unknown fields, wrong types, impossible dates and missing required fields are refused with `400`. Changing an asset's category needs values for the new category's fields.
 - **Editing a category's fields does not rewrite existing assets.** A new required field applies the next time an asset is created or its category or values are saved; a field removed from the category keeps no visible value, and the old value is dropped the next time the asset's values are saved.
