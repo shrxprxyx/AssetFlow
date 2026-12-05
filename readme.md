@@ -133,6 +133,8 @@ docker compose up -d
 docker compose ps
 ```
 
+The compose file publishes Postgres, PgBouncer and Redis on `127.0.0.1` only, so they are not reachable from other machines. Change the port mappings if you need that.
+
 | Service | Port | Used for |
 |---|---|---|
 | PostgreSQL | 5433 | migrations and tests (direct) |
@@ -156,7 +158,7 @@ npx prisma migrate dev
 npx prisma db seed
 ```
 
-Seeded accounts (password `password123`) exist for local development only. **Never run the seed against a production database.**
+Seeded accounts (password `password123`) exist for local development only. **Never run the seed against a production database.** It refuses to run when `NODE_ENV=production` unless `ALLOW_SEED=true` is set. Prisma reads its settings (schema path and seed command) from `prisma.config.ts`.
 
 | Email | Role |
 |---|---|

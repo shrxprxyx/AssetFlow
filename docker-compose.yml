@@ -5,7 +5,7 @@ services:
       POSTGRES_USER: assetflow
       POSTGRES_PASSWORD: assetflow
       POSTGRES_DB: assetflow
-    ports: ["5433:5432"]
+    ports: ["127.0.0.1:5433:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
   pgbouncer:
     image: edoburu/pgbouncer
@@ -16,11 +16,11 @@ services:
       AUTH_TYPE: scram-sha-256
       MAX_CLIENT_CONN: 500
       DEFAULT_POOL_SIZE: 20
-    ports: ["6432:5432"]
+    ports: ["127.0.0.1:6432:5432"]
   redis:
     image: redis:7
     command: ["redis-server", "--appendonly", "yes"]
-    ports: ["6379:6379"]
+    ports: ["127.0.0.1:6379:6379"]
     volumes: ["redisdata:/data"]
 volumes:
   pgdata:

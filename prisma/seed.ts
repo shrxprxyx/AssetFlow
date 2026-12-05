@@ -4,6 +4,10 @@ import bcrypt from "bcryptjs";
 const prisma = new PrismaClient();
 
 async function main() {
+  // The seed makes known accounts (password123) and demo data. Never run it by accident on a real server.
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_SEED !== "true") {
+    throw new Error("Refusing to seed with NODE_ENV=production. Set ALLOW_SEED=true if you really mean it.");
+  }
   console.log("Seeding...");
 
   const passwordHash = await bcrypt.hash("password123", 10);
