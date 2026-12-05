@@ -158,3 +158,23 @@ describe("stale transfer approval", () => {
     expect(notes.map((n) => n.userId)).toEqual([requester.id]);
   });
 });
+
+describe("transfer keeps the return date", () => {
+  it("gives the new allocation the previous expected return date", async () => {
+    await resetDb();
+    const manager = await createUser({ role: "ASSET_MANAGER" });
+    const holder = await createUser({});
+    const next = await createUser({});
+    const asset = await createAsset({ status: "ALLOCATED" });
+    const due = new Date("2030-01-15T00:00:00.000Z");
+    await prisma.allocation.create({
+      data: { assetId: asset.id, holderId: holder.id, holderType: "EMPLOYEE", status: "ACTIVE", expectedReturnDate: due },
+    });
+
+    await createTransferRequest(actor(manager), { assetId: asset.id, toHolderId: next.id });
+
+    const current = await prisma.allocation.findFirstOrThrow({ where: { assetId: asset.id, status: "ACTIVE" } });
+    expect(current.holderId).toBe(next.id);
+    expect(current.expectedReturnDate?.toISOString()).toBe(due.toISOString());
+  });
+});

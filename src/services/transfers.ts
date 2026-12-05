@@ -60,7 +60,7 @@ async function moveAsset(
     reason?: string | null;
   }
 ) {
-  await tx.allocation.update({
+  const previous = await tx.allocation.update({
     where: { id: p.currentAllocationId },
     data: {
       status: "RETURNED",
@@ -75,6 +75,9 @@ async function moveAsset(
       holderId: p.toHolderId,
       holderType: "EMPLOYEE",
       status: "ACTIVE",
+      // The due date belongs to the loan, so the new holder inherits it and the
+      // overdue sweep still catches the asset.
+      expectedReturnDate: previous.expectedReturnDate,
     },
   });
 
