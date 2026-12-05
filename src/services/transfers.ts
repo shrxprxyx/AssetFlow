@@ -346,7 +346,7 @@ export async function listTransfers(
   paging: { skip: number; take: number } = { skip: 0, take: 50 }
 ) {
   let where: Prisma.TransferRequestWhereInput = scope === "PENDING" ? { status: "PENDING" } : {};
-  let deptUserIds = new Set<number>();
+  let deptAssetIds = new Set<number>();
 
   if (actor.role === "EMPLOYEE") {
     where = {
@@ -358,19 +358,28 @@ export async function listTransfers(
       ],
     };
   } else if (actor.role === "DEPARTMENT_HEAD") {
-    const deptUsers = actor.departmentId
-      ? await prisma.user.findMany({
-          where: { departmentId: actor.departmentId },
-          select: { id: true },
+    const deptId = actor.departmentId;
+    const deptUsers = deptId
+      ? await prisma.user.findMany({ where: { departmentId: deptId }, select: { id: true } })
+      : [];
+    // Same test as canDecide: assets held now by the department itself or by its people.
+    const held = deptId
+      ? await prisma.allocation.findMany({
+          where: {
+            status: "ACTIVE",
+            OR: [{ holderDeptId: deptId }, { holder: { departmentId: deptId } }],
+          },
+          select: { assetId: true },
         })
       : [];
-    deptUserIds = new Set(deptUsers.map((u) => u.id));
+    deptAssetIds = new Set(held.map((a) => a.assetId));
     where = {
       ...where,
       OR: [
         { requestedBy: actor.userId },
         { toHolderId: actor.userId },
-        { fromHolderId: { in: Array.from(deptUserIds) } },
+        { fromHolderId: { in: deptUsers.map((u) => u.id) } },
+        { assetId: { in: Array.from(deptAssetIds) } },
       ],
     };
   }
@@ -402,7 +411,7 @@ export async function listTransfers(
     const pending = r.status === "PENDING";
     const inScope =
       isManager(actor.role) ||
-      (actor.role === "DEPARTMENT_HEAD" && r.fromHolderId !== null && deptUserIds.has(r.fromHolderId));
+      (actor.role === "DEPARTMENT_HEAD" && deptAssetIds.has(r.assetId));
     return {
       id: r.id,
       status: r.status,

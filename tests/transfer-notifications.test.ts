@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { createTransferRequest, approveTransfer, rejectTransfer, cancelTransfer } from "@/services/transfers";
+import { createTransferRequest, approveTransfer, rejectTransfer, cancelTransfer, listTransfers } from "@/services/transfers";
 import type { Actor } from "@/services/transfers";
 import { logActivity } from "./helpers/logActivity";
 import { prisma } from "@/services/prisma";
@@ -176,5 +176,27 @@ describe("transfer keeps the return date", () => {
     const current = await prisma.allocation.findFirstOrThrow({ where: { assetId: asset.id, status: "ACTIVE" } });
     expect(current.holderId).toBe(next.id);
     expect(current.expectedReturnDate?.toISOString()).toBe(due.toISOString());
+  });
+});
+
+describe("department head's transfer list", () => {
+  it("includes requests for assets the department holds, and lets the head decide them", async () => {
+    await resetDb();
+    const dept = await createDepartment("Held");
+    const head = await createUser({ role: "DEPARTMENT_HEAD", departmentId: dept.id });
+    const requester = await createUser({});
+    const asset = await createAsset({ status: "ALLOCATED" });
+    await prisma.allocation.create({
+      data: { assetId: asset.id, holderDeptId: dept.id, holderType: "DEPARTMENT", status: "ACTIVE" },
+    });
+    const { request } = await createTransferRequest(actor(requester), {
+      assetId: asset.id,
+      toHolderId: requester.id,
+    });
+
+    const { data } = await listTransfers(actor(head), "PENDING");
+
+    const row = data.find((r) => r.id === request.id);
+    expect(row?.canDecide).toBe(true);
   });
 });
