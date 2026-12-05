@@ -133,7 +133,7 @@ docker compose up -d
 docker compose ps
 ```
 
-The compose file publishes Postgres, PgBouncer and Redis on `127.0.0.1` only, so they are not reachable from other machines. Change the port mappings if you need that.
+The compose file publishes Postgres, PgBouncer and Redis on the local loopback addresses only (`127.0.0.1` and `[::1]`), so they are not reachable from other machines. Both are needed: on Windows, `localhost` tries `::1` first, and with only `127.0.0.1` published every new database connection waited about two seconds. Change the port mappings if you need that.
 
 | Service | Port | Used for |
 |---|---|---|
@@ -183,7 +183,7 @@ All settings are environment variables, read from `.env` locally. Never commit `
 | `DATABASE_URL` | yes | Runtime connection, through PgBouncer (`...:6432/...?schema=public&pgbouncer=true`) |
 | `DIRECT_URL` | yes | Direct Postgres connection used by migrations (`...:5433/...`) |
 | `REDIS_URL` | yes | Redis for queues, rate limits and live notifications |
-| `AUTH_SECRET` | yes | Signs session tokens. Generate with `npx auth secret`; use a different value per environment |
+| `AUTH_SECRET` | yes | Signs session tokens. Generate with `npx auth secret`; use a different value per environment. `.env.example` leaves it empty and the app refuses to sign anyone in until it is set |
 | `APP_URL` | production | Public base address used in emailed links. Always taken from configuration, never from the request |
 | `AUTH_URL` | production | Public address NextAuth trusts. On a real server set it to the public URL |
 | `TRUSTED_PROXY_HOPS` | no | Proxies in front of the app, default `1`. The caller address is that many entries from the end of `X-Forwarded-For` |
