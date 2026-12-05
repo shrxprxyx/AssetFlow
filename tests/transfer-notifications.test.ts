@@ -127,3 +127,34 @@ describe("transfer notifications", () => {
     expect(await notified("transfer_cancelled")).toEqual([]);
   });
 });
+describe("stale transfer approval", () => {
+  it("cancels the request, logs it, tells the requester, and doesn't record the approver", async () => {
+    await resetDb();
+    const admin = await createUser({ role: "ADMIN" });
+    const holder = await createUser({});
+    const requester = await createUser({});
+    const newHolder = await createUser({});
+    const asset = await createAsset({ status: "ALLOCATED" });
+    const alloc = await prisma.allocation.create({
+      data: { assetId: asset.id, holderId: holder.id, holderType: "EMPLOYEE", status: "ACTIVE" },
+    });
+    const { request } = await createTransferRequest(actor(requester), {
+      assetId: asset.id,
+      toHolderId: requester.id,
+    });
+    // The holder changes behind the request's back.
+    await prisma.allocation.update({ where: { id: alloc.id }, data: { holderId: newHolder.id } });
+
+    await expect(approveTransfer(actor(admin), request.id)).rejects.toMatchObject({ status: 409 });
+
+    const row = await prisma.transferRequest.findUniqueOrThrow({ where: { id: request.id } });
+    expect(row.status).toBe("CANCELLED");
+    expect(row.approvedBy).toBeNull();
+    expect(row.approvedAt).toBeNull();
+    const events = await prisma.activityLog.findMany({ where: { action: "transfer_cancelled" } });
+    expect(events).toHaveLength(1);
+    expect(events[0].resourceId).toBe(request.id);
+    const notes = await prisma.notification.findMany({ where: { type: "transfer_cancelled" } });
+    expect(notes.map((n) => n.userId)).toEqual([requester.id]);
+  });
+});

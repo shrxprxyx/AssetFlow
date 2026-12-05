@@ -1,7 +1,7 @@
 import { Prisma, type TransferRequest } from "@prisma/client";
 import { prisma } from "./prisma";
 import type { Role } from "./guards";
-import { recordFor, dispatchActivity, type ActivityFor, type ActivitySpec } from "./outbox";
+import { recordActivity, recordFor, dispatchActivity, type ActivityFor, type ActivitySpec } from "./outbox";
 
 /**
  * Transfer workflow:  Requested -> Approved/Rejected -> (if approved) re-allocated.
@@ -228,9 +228,17 @@ export async function approveTransfer(
       (request.fromHolderId !== null && current.holderId !== request.fromHolderId)
     ) {
       // Commit the cancellation instead of throwing, so it isn't rolled back.
+      // The approver didn't decide anything, so they aren't recorded as one; the
+      // system cancelled it, and the requester is told through the usual event.
       await tx.transferRequest.update({
         where: { id: request.id },
-        data: { status: "CANCELLED", approvedBy: actor.userId, approvedAt: new Date() },
+        data: { status: "CANCELLED" },
+      });
+      eventId = await recordActivity(tx, "transfer_cancelled", {
+        actorId: null,
+        resourceType: "TransferRequest",
+        resourceId: request.id,
+        changes: { reason: "holder_changed" },
       });
       return { stale: true as const };
     }
@@ -248,6 +256,7 @@ export async function approveTransfer(
   });
 
   if (outcome.stale) {
+    if (eventId) await dispatchActivity(eventId);
     throw fail(
       409,
       "transfer_stale",
