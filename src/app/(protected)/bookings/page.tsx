@@ -55,8 +55,14 @@ export default function BookingPage() {
 
   const refetch = () => {
     if (!resourceId) return;
+    // Ask for the viewer's own day: from local midnight to the next local midnight.
+    const dayStart = new Date(`${date}T00:00:00`);
+    if (Number.isNaN(dayStart.getTime())) return; // the date box was cleared
+    const dayEnd = new Date(dayStart);
+    dayEnd.setDate(dayEnd.getDate() + 1);
+    const range = `from=${encodeURIComponent(dayStart.toISOString())}&to=${encodeURIComponent(dayEnd.toISOString())}`;
     setLoading(true);
-    fetch(`/api/bookings?resourceId=${resourceId}&date=${date}`)
+    fetch(`/api/bookings?resourceId=${resourceId}&${range}`)
       .then((r) => r.json())
       .then((d) => setBookings(d.bookings ?? []))
       .finally(() => setLoading(false));

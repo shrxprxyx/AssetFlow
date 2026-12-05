@@ -442,7 +442,7 @@ Base URL: `/api` (route handlers under `src/app/api/`). Sessions use NextAuth's 
 | `POST` | `/api/allocations/:id/return` | Holder / manager | Marks returned, records condition, asset back to `AVAILABLE` |
 | `POST` | `/api/allocations/transfer` | Signed in | Request a transfer (managers' own requests are approved immediately) |
 | `PATCH` | `/api/transfers/:id` | Approvers / requester | `{ "action": "approve" \| "reject" \| "cancel" }` |
-| `GET` / `POST` | `/api/bookings` | Signed in | Day view / book (not in the past, max 12 h, `409 booking_overlap`) |
+| `GET` / `POST` | `/api/bookings` | Signed in | Day view (`?resourceId=` plus `from` and `to` for the viewer's own day, at most 48 h; or `date=YYYY-MM-DD` for that day in UTC) / book (not in the past, max 12 h, `409 booking_overlap`) |
 | `PATCH` | `/api/bookings/:id` | Booker, Admin, Asset Manager | Reschedule a booking that has not started; same overlap rules; re-arms the reminder |
 | `DELETE` | `/api/bookings/:id` | Booker, Admin, Asset Manager | Cancel an upcoming or in-progress booking |
 | `GET` / `POST` | `/api/maintenance-requests` | Signed in | List / raise |

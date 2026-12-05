@@ -82,6 +82,66 @@ describe("booking rules", () => {
   });
 });
 
+describe("a day's bookings", () => {
+  beforeEach(resetDb);
+
+  const list = (resourceId: number, query: string) =>
+    call(listBookings, "GET", `/api/bookings?resourceId=${resourceId}&${query}`);
+  const window = (from: string, to: string) =>
+    `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+
+  it("lists the day the viewer's browser asks for, not a UTC or server-timezone day", async () => {
+    const user = await createUser();
+    const room = await createAsset({ isBookable: true });
+    signInAs(user);
+    // 02:00-03:00 on 16 Jan in India (UTC+5:30) is 20:30-21:30 UTC on 15 Jan.
+    await reserve(room.id, "2030-01-15T20:30:00.000Z", "2030-01-15T21:30:00.000Z");
+
+    const jan16India = await list(room.id, window("2030-01-15T18:30:00.000Z", "2030-01-16T18:30:00.000Z"));
+    expect(jan16India.status).toBe(200);
+    expect(jan16India.body.bookings).toHaveLength(1);
+
+    const jan15India = await list(room.id, window("2030-01-14T18:30:00.000Z", "2030-01-15T18:30:00.000Z"));
+    expect(jan15India.status).toBe(200);
+    expect(jan15India.body.bookings).toHaveLength(0);
+  });
+
+  it("does not list a booking that ends exactly when the day starts", async () => {
+    const user = await createUser();
+    const room = await createAsset({ isBookable: true });
+    signInAs(user);
+    await reserve(room.id, at(9), at(10));
+
+    const res = await list(room.id, window(at(10), at(34)));
+    expect(res.body.bookings).toHaveLength(0);
+  });
+
+  it("treats a bare date as that day in UTC, whatever timezone the server is in", async () => {
+    const user = await createUser();
+    const room = await createAsset({ isBookable: true });
+    signInAs(user);
+    await reserve(room.id, at(23), at(24)); // 23:00-00:00 UTC, on the 15th
+    await reserve(room.id, at(25), at(26)); // 01:00-02:00 UTC, on the 16th
+
+    const jan15 = await list(room.id, "date=2030-01-15");
+    expect(jan15.body.bookings).toHaveLength(1);
+    const jan16 = await list(room.id, "date=2030-01-16");
+    expect(jan16.body.bookings).toHaveLength(1);
+  });
+
+  it("rejects a window that is incomplete, backwards, unreadable or longer than 48 hours", async () => {
+    const user = await createUser();
+    const room = await createAsset({ isBookable: true });
+    signInAs(user);
+
+    expect((await list(room.id, `from=${encodeURIComponent(at(0))}`)).status).toBe(400);
+    expect((await list(room.id, window(at(10), at(9)))).status).toBe(400);
+    expect((await list(room.id, window("garbage", at(9)))).status).toBe(400);
+    expect((await list(room.id, window(at(0), at(49)))).status).toBe(400);
+    expect((await list(room.id, window(at(0), at(48)))).status).toBe(200);
+  });
+});
+
 describe("cancelling a booking", () => {
   beforeEach(resetDb);
 

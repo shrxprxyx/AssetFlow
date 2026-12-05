@@ -8,18 +8,14 @@ const PAST_GRACE_MS = 60_000; // tolerate a minute of clock drift between browse
 // A resource in one of these states can't be booked.
 const UNAVAILABLE_STATUSES: string[] = ["UNDER_MAINTENANCE", "LOST", "RETIRED", "DISPOSED"];
 
-export async function getBookingsForResource(resourceId: number, date: Date) {
-  const dayStart = new Date(date);
-  dayStart.setHours(0, 0, 0, 0);
-  const dayEnd = new Date(date);
-  dayEnd.setHours(23, 59, 59, 999);
-
+/** Bookings that overlap the time window [from, to). One that ends exactly at `from` is not in it. */
+export async function getBookingsForResource(resourceId: number, from: Date, to: Date) {
   return prisma.resourceBooking.findMany({
     where: {
       resourceId,
       status: { not: "CANCELLED" },
-      startTime: { lte: dayEnd },
-      endTime: { gte: dayStart },
+      startTime: { lt: to },
+      endTime: { gt: from },
     },
     include: { booker: { select: { firstName: true, lastName: true } } },
     orderBy: { startTime: "asc" },

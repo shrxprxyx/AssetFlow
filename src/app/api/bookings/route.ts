@@ -4,30 +4,53 @@ import { createBooking, getBookingsForResource } from "@/services/bookings";
 import { requireAuth, requireWriteAuth } from "@/services/guards";
 import { isHttpError, readJson, validationError } from "@/utils/http";
 
+// The longest window a caller may ask for: a day, with room for a daylight-saving change.
+const MAX_WINDOW_MS = 48 * 3_600_000;
+
 export async function GET(req: NextRequest) {
   const guard = await requireAuth();
   if (!guard.ok) return guard.response;
 
   const { searchParams } = new URL(req.url);
   const resourceId = Number(searchParams.get("resourceId"));
+  const fromParam = searchParams.get("from");
+  const toParam = searchParams.get("to");
   const dateParam = searchParams.get("date");
 
-  if (!Number.isInteger(resourceId) || resourceId <= 0 || !dateParam) {
-    return NextResponse.json(
-      { error: "validation_error", message: "resourceId and date are required", field: "resourceId" },
-      { status: 400 }
-    );
+  const invalid = (message: string, field: string) =>
+    NextResponse.json({ error: "validation_error", message, field }, { status: 400 });
+
+  if (!Number.isInteger(resourceId) || resourceId <= 0) {
+    return invalid("resourceId and a day (date, or from and to) are required", "resourceId");
   }
 
-  const date = new Date(dateParam);
-  if (Number.isNaN(date.getTime())) {
-    return NextResponse.json(
-      { error: "validation_error", message: "date must be a valid date, e.g. 2026-12-01", field: "date" },
-      { status: 400 }
-    );
+  let from: Date;
+  let to: Date;
+  if (fromParam && toParam) {
+    // The browser sends the start and end of the viewer's own day.
+    from = new Date(fromParam);
+    to = new Date(toParam);
+    if (
+      Number.isNaN(from.getTime()) ||
+      Number.isNaN(to.getTime()) ||
+      to <= from ||
+      to.getTime() - from.getTime() > MAX_WINDOW_MS
+    ) {
+      return invalid("from and to must be times, with to after from and at most 48 hours apart", "from");
+    }
+  } else if (dateParam) {
+    // A bare date means that calendar day in UTC, so the answer never depends on the server's timezone.
+    const day = new Date(dateParam);
+    if (Number.isNaN(day.getTime())) {
+      return invalid("date must be a valid date, e.g. 2026-12-01", "date");
+    }
+    from = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()));
+    to = new Date(from.getTime() + 24 * 3_600_000);
+  } else {
+    return invalid("resourceId and a day (date, or from and to) are required", "resourceId");
   }
 
-  const bookings = await getBookingsForResource(resourceId, date);
+  const bookings = await getBookingsForResource(resourceId, from, to);
   return NextResponse.json({ bookings });
 }
 
