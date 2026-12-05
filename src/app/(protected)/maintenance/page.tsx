@@ -161,12 +161,12 @@ export default function MaintenancePage() {
           <h2 className="text-sm font-semibold text-foreground mb-3">Raise a request</h2>
           <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
             <SearchSelect<AssetOption>
-              endpoint="/api/assets"
+              endpoint="/api/assets/lookup"
               value={asset}
               onChange={setAsset}
               filter={(a) => !NOT_MAINTAINABLE.includes(a.status)}
               label={(a) => `${a.assetTag} — ${a.name}`}
-              placeholder="Search asset by tag, name or serial"
+              placeholder="Type the tag or name of the asset"
               className="w-full sm:w-64"
             />
             <input

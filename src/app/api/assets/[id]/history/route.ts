@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/services/prisma";
 import { requireAuth } from "@/services/guards";
+import { assetsVisibleTo } from "@/services/assetAccess";
 import { parsePagination, paginated } from "@/utils/pagination";
 
 // GET /api/assets/:id/history?page=1&pageSize=25
@@ -12,6 +13,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const assetId = Number(id);
   if (!Number.isInteger(assetId) || assetId <= 0) {
     return NextResponse.json({ error: "invalid_id", message: "Invalid asset id" }, { status: 400 });
+  }
+
+  // The history of an asset the person may not see is "not found".
+  const visible = await prisma.asset.count({ where: { AND: [{ id: assetId }, assetsVisibleTo(guard.user)] } });
+  if (!visible) {
+    return NextResponse.json({ error: "not_found", message: "Asset not found" }, { status: 404 });
   }
 
   const paging = parsePagination(new URL(req.url).searchParams);

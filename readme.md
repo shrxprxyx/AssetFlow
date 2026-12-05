@@ -385,8 +385,10 @@ Assets and maintenance requests can carry a photo. The form uploads the file to 
 |---|---|
 | **Admin** | Departments, categories, audit cycles, employee and role management, everything an Asset Manager can do |
 | **Asset Manager** | Register, edit and allocate assets, lost / found / retire / dispose, approve transfers and maintenance, cancel any booking, record audit findings |
-| **Department Head** | View department assets, approve department transfer requests, allocate within their department, book shared resources |
-| **Employee** | View own assets, book resources, raise maintenance requests, request transfers and returns |
+| **Department Head** | View department assets (owned by the department, held by it or its people, or held by themselves) and free stock to hand out, approve department transfer requests, allocate within their department, book shared resources |
+| **Employee** | View the assets they hold, book resources, raise maintenance requests, request transfers and returns |
+
+The asset registry, an asset's detail and its history follow these rules; an asset you may not see answers `404`. To ask for an asset someone else holds, or to report one broken, a form finds it with `GET /api/assets/lookup`, which shows only its tag, name and status, never who holds it.
 
 ### Screens
 
@@ -432,11 +434,12 @@ Base URL: `/api` (route handlers under `src/app/api/`). Sessions use NextAuth's 
 | `POST` | `/api/employees/:id/promote` | Admin | The only place a role is assigned |
 | `POST` | `/api/employees/:id/department` | Admin | Move an employee to a department |
 | `PATCH` | `/api/employees/:id/status` | Admin | Deactivate or reactivate an account (revokes its sessions) |
-| `GET` | `/api/assets` | Signed in | Paginated; `?q=` searches tag, name, serial and location (case-insensitive), plus `categoryId`, `departmentId` and `status` filters |
+| `GET` | `/api/assets` | Signed in | Only the assets your role may see (see User roles); paginated; `?q=` searches tag, name, serial and location (case-insensitive), plus `categoryId`, `departmentId` and `status` filters |
+| `GET` | `/api/assets/lookup` | Signed in | `?q=` (at least 2 characters) finds any asset by tag or name, up to 20, showing only `id`, `assetTag`, `name`, `status` and `heldByMe`; optional `status` filter. For the transfer-request and maintenance forms |
 | `POST` | `/api/assets` | Admin, Asset Manager | Register an asset (optional `departmentId`, must be an active department) |
-| `GET` / `PATCH` | `/api/assets/:id` | Signed in / Admin, Asset Manager | Read / edit details (`departmentId` can be set, changed or cleared with `null`) |
+| `GET` / `PATCH` | `/api/assets/:id` | Signed in (assets you may see) / Admin, Asset Manager | Read / edit details (`departmentId` can be set, changed or cleared with `null`) |
 | `POST` | `/api/assets/:id/status` | Admin, Asset Manager | Lost, found, retire, dispose |
-| `GET` | `/api/assets/:id/history` | Signed in | Status history |
+| `GET` | `/api/assets/:id/history` | Signed in (assets you may see) | Status history |
 | `GET` | `/api/activity` | Signed in | Paginated audit log; `?category=ALERTS\|APPROVALS\|BOOKINGS` |
 | `POST` | `/api/allocations` | Admin, Asset Manager, Dept Head | `409 asset_already_allocated` if held; department heads only within their department |
 | `POST` | `/api/allocations/:id/return` | Holder / manager | Marks returned, records condition, asset back to `AVAILABLE` |

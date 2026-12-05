@@ -7,6 +7,7 @@ import { readJson, validationError } from '@/utils/http';
 import { parsePagination, paginated } from '@/utils/pagination';
 import { nextAssetTag, syncAssetTagSequence } from '@/services/assetTag';
 import { departmentProblem } from '@/services/assetLifecycle';
+import { assetsVisibleTo } from '@/services/assetAccess';
 
 const VALID_ASSET_STATUSES = Object.values(AssetStatus);
 const ci = (v: string) => ({ contains: v, mode: 'insensitive' as const });
@@ -142,7 +143,7 @@ export async function GET(req: NextRequest) {
     if (!paging.ok) return paging.response;
     const { skip, take } = paging.page;
 
-    const where: Prisma.AssetWhereInput = {
+    const filters: Prisma.AssetWhereInput = {
       ...(tag && { assetTag: ci(tag) }),
       ...(serial && { serialNumber: ci(serial) }),
       ...(name && { name: ci(name) }),
@@ -154,6 +155,9 @@ export async function GET(req: NextRequest) {
         OR: [{ assetTag: ci(q) }, { name: ci(q) }, { serialNumber: ci(q) }, { location: ci(q) }],
       }),
     };
+
+    // Only what this person may see; their filters narrow that and never widen it.
+    const where: Prisma.AssetWhereInput = { AND: [assetsVisibleTo(guard.user), filters] };
 
     const [assets, total] = await Promise.all([
       prisma.asset.findMany({

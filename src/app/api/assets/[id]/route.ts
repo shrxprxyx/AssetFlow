@@ -4,6 +4,7 @@ import { prisma } from "@/services/prisma";
 import { requireAuth, requireWriteAuth } from "@/services/guards";
 import { isHttpError, readJson, validationError } from "@/utils/http";
 import { updateAsset } from "@/services/assetLifecycle";
+import { assetsVisibleTo } from "@/services/assetAccess";
 import { photoUrlSchema } from "@/utils/schemas";
 
 const badId = () =>
@@ -39,8 +40,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) return badId();
 
-  const asset = await prisma.asset.findUnique({
-    where: { id },
+  // An asset the person may not see is "not found", the same as one that does not exist.
+  const asset = await prisma.asset.findFirst({
+    where: { AND: [{ id }, assetsVisibleTo(guard.user)] },
     include: {
       category: { select: { id: true, name: true } },
       department: { select: { id: true, name: true } },

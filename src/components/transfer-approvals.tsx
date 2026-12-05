@@ -30,7 +30,8 @@ type AssetOption = {
   id: number;
   assetTag: string;
   name: string;
-  currentHolder?: { id: number; firstName: string; lastName: string } | null;
+  /** True when the signed-in person already holds it. */
+  heldByMe?: boolean;
 };
 
 const STATUS_STYLES: Record<TransferRow["status"], string> = {
@@ -192,18 +193,14 @@ export function TransferApprovals({
             </p>
             <div className="grid sm:grid-cols-[1fr_1fr_auto] gap-3">
               <SearchSelect<AssetOption>
-                endpoint="/api/assets"
+                endpoint="/api/assets/lookup"
                 params={{ status: "ALLOCATED" }}
                 // You can't ask for something you already hold.
-                filter={(a) => a.currentHolder?.id !== myId}
+                filter={(a) => !a.heldByMe}
                 value={asset}
                 onChange={setAsset}
-                label={(a) =>
-                  `${a.assetTag} — ${a.name}${
-                    a.currentHolder ? ` (held by ${a.currentHolder.firstName} ${a.currentHolder.lastName})` : ""
-                  }`
-                }
-                placeholder="Search the asset you need"
+                label={(a) => `${a.assetTag} — ${a.name}`}
+                placeholder="Type the tag or name of the asset you need"
               />
               <input
                 placeholder="Reason (optional)"
