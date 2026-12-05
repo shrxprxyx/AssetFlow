@@ -353,7 +353,7 @@ Lost --> Retired: given up on
 Disposed --> [*]
 ```
 
-Allocated and Under Maintenance are managed by the allocation and maintenance workflows and cannot be set by hand; Lost, Found, Retired and Disposed are set through `POST /api/assets/:id/status`. Marking an allocated asset lost closes its allocation; losing or retiring a bookable asset cancels its upcoming bookings and notifies the bookers. A disposed asset is final. Every transition is written to `AssetHistory`.
+Allocated and Under Maintenance are managed by the allocation and maintenance workflows and cannot be set by hand; Lost, Found, Retired and Disposed are set through `POST /api/assets/:id/status`. Marking an allocated asset lost closes its allocation; losing or retiring a bookable asset, or approving a maintenance request that sends it for repair, cancels its upcoming bookings and notifies the bookers. A disposed asset is final. Every transition is written to `AssetHistory`.
 
 ### Audit cycles
 

@@ -1,6 +1,6 @@
 import { prisma, Prisma } from "./prisma";
 import type { MaintenanceRequest } from "@prisma/client";
-import { recordFor, dispatchActivity, type ActivityFor, type ActivitySpec } from "./outbox";
+import { recordActivity, recordFor, dispatchActivity, type ActivityFor, type ActivitySpec } from "./outbox";
 
 type HttpError = { status: number; body: Record<string, unknown> };
 const fail = (status: number, error: string, message: string, field?: string): HttpError => ({
@@ -61,6 +61,7 @@ export async function approveMaintenanceRequest(
   activity?: ActivityFor<MaintenanceRequest>
 ) {
   let eventId: number | undefined;
+  const cancelledEventIds: number[] = [];
   const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     const first = await tx.maintenanceRequest.findUnique({ where: { id } });
     if (!first) throw notFound();
@@ -99,6 +100,28 @@ export async function approveMaintenanceRequest(
           reason: "Maintenance approved",
         },
       });
+
+      // Like marking it lost or retiring it, taking the asset out of service for
+      // repair cancels what was booked on it, and the bookers are told.
+      const upcoming = await tx.resourceBooking.findMany({
+        where: { resourceId: request.assetId, status: { in: ["UPCOMING", "ONGOING"] }, endTime: { gt: new Date() } },
+        select: { id: true },
+      });
+      if (upcoming.length > 0) {
+        await tx.resourceBooking.updateMany({
+          where: { id: { in: upcoming.map((b) => b.id) } },
+          data: { status: "CANCELLED" },
+        });
+        for (const booking of upcoming) {
+          cancelledEventIds.push(
+            await recordActivity(tx, "booking_cancelled", {
+              actorId: approverId,
+              resourceType: "ResourceBooking",
+              resourceId: booking.id,
+            })
+          );
+        }
+      }
     }
 
     eventId = await recordFor(tx, activity, updated);
@@ -106,6 +129,7 @@ export async function approveMaintenanceRequest(
   });
   // After the commit. Never throws: if it can't reach the queue, the relay delivers it.
   if (eventId) await dispatchActivity(eventId);
+  for (const cancelledId of cancelledEventIds) await dispatchActivity(cancelledId);
   return result;
 }
 

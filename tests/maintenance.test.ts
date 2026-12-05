@@ -84,6 +84,32 @@ describe("maintenance workflow", () => {
       expect(history[0].toStatus).toBe("UNDER_MAINTENANCE");
     });
 
+    it("cancels upcoming bookings on the asset and tells the bookers", async () => {
+      const room = await createAsset({ isBookable: true });
+      const day = 24 * 3_600_000;
+      const booking = (offsetDays: number, status: "UPCOMING" | "COMPLETED" = "UPCOMING") =>
+        prisma.resourceBooking.create({
+          data: {
+            resourceId: room.id,
+            bookerId: employee.id,
+            startTime: new Date(Date.now() + offsetDays * day),
+            endTime: new Date(Date.now() + offsetDays * day + 3_600_000),
+            status,
+          },
+        });
+      const future = await booking(2);
+      const past = await booking(-2, "COMPLETED");
+      const req = await makeRequest(room.id, employee.id);
+
+      await approveMaintenanceRequest(req.id, manager.id);
+
+      const status = async (id: number) => (await prisma.resourceBooking.findUniqueOrThrow({ where: { id } })).status;
+      expect(await status(future.id)).toBe("CANCELLED");
+      expect(await status(past.id)).toBe("COMPLETED");
+      const events = await prisma.activityLog.findMany({ where: { action: "booking_cancelled" } });
+      expect(events.map((x) => x.resourceId)).toEqual([future.id]);
+    });
+
     it("refuses to approve a request for an asset that has since been lost", async () => {
       const asset = await createAsset();
       const req = await makeRequest(asset.id, employee.id);
