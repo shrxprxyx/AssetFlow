@@ -83,6 +83,29 @@ describe("photo uploads", () => {
       expect((await res.json()).error).toBe("file_too_large");
     });
 
+    it("stops reading an oversized body even when Content-Length is missing or lies", async () => {
+      let sent = 0;
+      const chunk = new Uint8Array(1024 * 1024);
+      const stream = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          sent += 1;
+          if (sent > 50) return controller.close();
+          controller.enqueue(chunk);
+        },
+      });
+      const req = new NextRequest("http://localhost/api/uploads", {
+        method: "POST",
+        headers: { "content-type": "multipart/form-data; boundary=x", "content-length": "100" },
+        body: stream,
+        duplex: "half",
+      } as ConstructorParameters<typeof NextRequest>[1]);
+
+      const res = await upload(req);
+
+      expect(res.status).toBe(413);
+      expect(sent).toBeLessThan(15); // gave up long before the 50 MB were read
+    });
+
     it("refuses an empty file and a missing file", async () => {
       expect((await upload(uploadRequest(new Uint8Array()))).status).toBe(400);
       const noFile = new NextRequest("http://localhost/api/uploads", {

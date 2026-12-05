@@ -15,6 +15,37 @@ export const runtime = "nodejs";
 const err = (status: number, error: string, message: string) =>
   NextResponse.json({ error, message }, { status });
 
+const MAX_BODY_BYTES = MAX_UPLOAD_BYTES + 64 * 1024; // the photo plus multipart framing
+
+/**
+ * Reads the body but stops as soon as it passes the limit, so a client can't
+ * make us hold more than that however it sends it. Content-Length is only a
+ * hint (it can be missing or wrong); the bytes actually received are counted.
+ */
+async function readCapped(req: NextRequest, max: number): Promise<Uint8Array | null> {
+  if (!req.body) return new Uint8Array();
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    body.set(c, offset);
+    offset += c.byteLength;
+  }
+  return body;
+}
+
 // POST /api/uploads   multipart/form-data, field "file"  ->  201 { url }
 // The returned url is then saved in an asset's or maintenance request's photoUrl.
 export async function POST(req: NextRequest) {
@@ -24,16 +55,19 @@ export async function POST(req: NextRequest) {
   const limited = await rateLimit(LIMITS.uploads, String(guard.user.userId));
   if (!limited.allowed) return tooManyRequests(limited, "Too many uploads. Please try again later.");
 
-  // Refuse an obviously oversized body before reading it. The header can be
-  // wrong, so the real size is checked again below.
+  // Cheap early refusal; the real limit is enforced while reading.
   const declared = Number(req.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > MAX_UPLOAD_BYTES + 64 * 1024) {
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
     return err(413, "file_too_large", "Photos can be at most 5 MB");
   }
 
   let form: FormData;
   try {
-    form = await req.formData();
+    const body = await readCapped(req, MAX_BODY_BYTES);
+    if (!body) return err(413, "file_too_large", "Photos can be at most 5 MB");
+    form = await new Response(body as BodyInit, {
+      headers: { "content-type": req.headers.get("content-type") ?? "" },
+    }).formData();
   } catch {
     return err(400, "invalid_form", "Send the photo as multipart form data in a field named 'file'");
   }
