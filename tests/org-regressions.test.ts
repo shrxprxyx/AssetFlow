@@ -41,13 +41,14 @@ describe("regressions for bugs we fixed", () => {
     expect(res.body.description).toBe("Operations");
   });
 
-  it("renaming a category keeps its custom fields", async () => {
-    const cat = await prisma.assetCategory.create({ data: { name: "Laptops", customFields: '{"a":1}' } });
+  it("renaming a category keeps its description", async () => {
+    const cat = await prisma.assetCategory.create({ data: { name: "Laptops", description: "Portable" } });
 
     const res = await call(updateCategory, "PUT", "/api/asset-categories", { id: cat.id, name: "Notebooks" });
 
     expect(res.status).toBe(200);
-    expect(res.body.customFields).toBe('{"a":1}');
+    expect(res.body.name).toBe("Notebooks");
+    expect(res.body.description).toBe("Portable");
   });
 
   it("reports a duplicate category name as 409", async () => {

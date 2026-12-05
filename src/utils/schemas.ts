@@ -57,9 +57,7 @@ export const categorySchema = z.object({
   name: z.string().min(1, "Category name required").max(100),
   description: z.string().optional(),
 });
-export const categoryUpdateSchema = categorySchema
-  .extend({ customFields: z.string() })
-  .partial();
+export const categoryUpdateSchema = categorySchema.partial();
 export type CategoryInput = z.infer<typeof categorySchema>;
 
 // ── Asset Schemas ────────────────────────────────────
@@ -189,9 +187,7 @@ export const DepartmentSchema = departmentSchema;
 export const CreateDepartmentSchema = departmentSchema;
 export const UpdateDepartmentSchema = departmentUpdateSchema;
 
-export const AssetCategorySchema = categorySchema.extend({
-  customFields: z.string().default("{}"),
-});
+export const AssetCategorySchema = categorySchema;
 export const CreateAssetCategorySchema = AssetCategorySchema;
 export const UpdateAssetCategorySchema = categoryUpdateSchema;
 
