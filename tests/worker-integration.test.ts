@@ -168,4 +168,27 @@ describe.skipIf(!redisUp)("background worker (real Redis)", () => {
     expect(await prisma.notification.count({ where: { type: "allocation_overdue" } })).toBe(2);
     expect(await prisma.activityLog.count({ where: { action: "allocation_overdue" } })).toBe(1);
   });
+
+  it("does not keep a record of every finished scheduled job in Redis", async () => {
+    // The outbox relay runs every 5 s in production; if finished runs were kept
+    // they would pile up forever (about 17,000 a day).
+    process.env.REDIS_URL = REDIS_URL;
+    let runs = 0;
+    worker = await startWorkers(
+      {
+        handleEvent: handleEventJob,
+        sweeps: { "overdue-sweep": async () => void runs++ },
+      },
+      { "overdue-sweep": 100 }
+    );
+
+    await vi.waitFor(() => expect(runs).toBeGreaterThanOrEqual(5), { timeout: 10_000, interval: 100 });
+
+    const redis = new IORedis(REDIS_URL);
+    try {
+      expect(await redis.zcard("bull:sweeps:completed")).toBe(0);
+    } finally {
+      redis.disconnect();
+    }
+  });
 });

@@ -85,8 +85,11 @@ export async function startWorkers(
 
   // Repeatable jobs. upsert makes restarting the worker safe: it never creates duplicates.
   const sweepQueue = new Queue(SWEEPS_QUEUE, { connection });
+  // Finished runs are not kept: the relay alone runs every 5 s, so keeping them
+  // would grow Redis by about 17,000 jobs a day. A few failures stay for inspection.
+  const jobOpts = { removeOnComplete: true, removeOnFail: { count: 100 } };
   for (const [name, every] of Object.entries(schedule)) {
-    await sweepQueue.upsertJobScheduler(name, { every }, { name });
+    await sweepQueue.upsertJobScheduler(name, { every }, { name, opts: jobOpts });
   }
 
   const queues = emailWorker ? `"${EVENTS_QUEUE}" and "${EMAILS_QUEUE}"` : `"${EVENTS_QUEUE}"`;
