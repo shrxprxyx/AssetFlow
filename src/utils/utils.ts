@@ -54,6 +54,7 @@ export function formatAssetStatus(status: string): string {
   const statusMap: Record<string, string> = {
     AVAILABLE: "Available",
     ALLOCATED: "Allocated",
+    RESERVED: "Reserved",
     UNDER_MAINTENANCE: "Under Maintenance",
     LOST: "Lost",
     RETIRED: "Retired",
@@ -69,6 +70,7 @@ export function getStatusColor(status: string): string {
   const colorMap: Record<string, string> = {
     AVAILABLE: "success",
     ALLOCATED: "info",
+    RESERVED: "warning",
     UNDER_MAINTENANCE: "warning",
     LOST: "danger",
     RETIRED: "danger",

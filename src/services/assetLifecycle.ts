@@ -115,7 +115,7 @@ export async function updateAsset(
    Statuses the system manages itself (ALLOCATED, UNDER_MAINTENANCE)
    can't be set by hand. Only these moves are allowed:
 
-     AVAILABLE / ALLOCATED / UNDER_MAINTENANCE -> LOST
+     AVAILABLE / RESERVED / ALLOCATED / UNDER_MAINTENANCE -> LOST
      AVAILABLE -> RETIRED
      LOST      -> AVAILABLE   (found again)
      LOST      -> RETIRED     (given up on; then it can be disposed)
@@ -126,6 +126,7 @@ export type LifecycleTarget = "AVAILABLE" | "LOST" | "RETIRED" | "DISPOSED";
 
 const ALLOWED_MOVES: Record<string, string[]> = {
   AVAILABLE: ["LOST", "RETIRED"],
+  RESERVED: ["LOST"],
   ALLOCATED: ["LOST"],
   UNDER_MAINTENANCE: ["LOST"],
   LOST: ["AVAILABLE", "RETIRED"],
