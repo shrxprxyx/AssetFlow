@@ -466,6 +466,7 @@ function CategoriesTab() {
 const EMPLOYEES_PAGE_SIZE = 25;
 
 function EmployeesTab() {
+  const { data: session } = useSession();
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState(true);
@@ -600,7 +601,7 @@ function EmployeesTab() {
                       </Pill>
                     </td>
                     <td className="px-4 py-3">
-                      {isAdmin ? (
+                      {String(e.id) === session?.user?.id ? (
                         <span className="block text-right text-muted-foreground text-xs">—</span>
                       ) : (
                         <div className="flex items-center gap-2 justify-end">
@@ -613,6 +614,7 @@ function EmployeesTab() {
                             <option value="EMPLOYEE">Employee</option>
                             <option value="ASSET_MANAGER">Asset Manager</option>
                             <option value="DEPARTMENT_HEAD">Department Head</option>
+                            <option value="ADMIN">Admin</option>
                           </select>
                           <Button
                             size="sm"

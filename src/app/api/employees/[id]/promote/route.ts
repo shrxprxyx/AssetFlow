@@ -32,13 +32,20 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!target) {
     return NextResponse.json({ error: "not_found", message: "Employee not found" }, { status: 404 });
   }
-  if (target.role === "ADMIN") {
-    return NextResponse.json({ error: "admin_target", message: "Admin roles can't be changed here" }, { status: 400 });
-  }
 
   // The event commits with the change (see services/outbox.ts).
   let eventId = 0;
   const updated = await prisma.$transaction(async (tx) => {
+    // Two Admins demoting each other at the same moment must not leave none:
+    // lock every Admin in a fixed order, then check this Admin still is one.
+    await tx.$queryRaw`SELECT id FROM "User" WHERE role = 'ADMIN' ORDER BY id FOR UPDATE`;
+    const actor = await tx.user.findUnique({
+      where: { id: guard.user.userId },
+      select: { role: true, status: true },
+    });
+    if (actor?.role !== "ADMIN" || actor.status !== "ACTIVE") {
+      return null;
+    }
     const saved = await tx.user.update({
       where: { id: employeeId },
       data: { role: parsed.data.role },
@@ -51,6 +58,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     });
     return saved;
   });
+  if (!updated) {
+    return NextResponse.json({ error: "forbidden", message: "You are no longer an Admin" }, { status: 403 });
+  }
   await dispatchActivity(eventId);
 
   return NextResponse.json({ id: updated.id, role: updated.role });

@@ -31,9 +31,9 @@ export const resetPasswordSchema = z.object({
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
 // ── Employee/Promote Schema ───────────────────────────
-// Deliberately excludes ADMIN — nobody can self-promote to Admin via this endpoint
+// An Admin may make or unmake another Admin; the route refuses changes to yourself.
 export const promoteSchema = z.object({
-  role: z.enum(["EMPLOYEE", "ASSET_MANAGER", "DEPARTMENT_HEAD"]),
+  role: z.enum(["EMPLOYEE", "ASSET_MANAGER", "DEPARTMENT_HEAD", "ADMIN"]),
 });
 export type PromoteInput = z.infer<typeof promoteSchema>;
 

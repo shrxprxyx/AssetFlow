@@ -299,7 +299,7 @@ Emails are not part of the outbox; they have their own queue with retries.
 
 ## Security
 
-- **Authentication:** NextAuth credentials with bcrypt password hashes. Signup always creates an Employee; roles are assigned only by an Admin through the promote endpoint, which rejects `ADMIN` as a target.
+- **Authentication:** NextAuth credentials with bcrypt password hashes. Signup always creates an Employee; roles are assigned only by an Admin through the promote endpoint, which can also make or demote another Admin (never yourself, so at least one Admin always remains).
 - **Authorisation:** the session carries the role for the UI only. **Every API route re-reads the role and account status from the database**, so a demoted or deactivated user loses access immediately, not when their token expires.
 - **Email verification:** a new account cannot sign in until its emailed link is opened. Links are single-use, expire after 24 hours, and only a hash of the token is stored. The password is checked before the "not verified" message appears, so it never reveals which addresses have accounts. Accounts that existed before this feature were marked verified by the migration.
 - **Password reset:** links are single-use, expire after 30 minutes, and only a hash of the token is stored. Completing a reset also verifies the address.
