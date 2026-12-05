@@ -189,6 +189,40 @@ export async function rateLimit(rule: RateLimitRule, identifier: string): Promis
   };
 }
 
+/** Says whether the limit is already used up, without counting this request. */
+export async function peekRateLimit(rule: RateLimitRule, identifier: string): Promise<RateLimitResult> {
+  const open = { allowed: true, limit: rule.limit, remaining: rule.limit, retryAfterSec: 1 };
+  if (limitsDisabled()) return open;
+  const key = keyFor(rule, identifier);
+  let count = 0;
+  let ttlMs = 0;
+  let found = false;
+  if (redisEnabled() && Date.now() >= redisDownUntil) {
+    try {
+      const client = redis();
+      await waitUntilReady(client);
+      count = Number(await client.get(key)) || 0;
+      ttlMs = await client.pttl(key);
+      found = true;
+    } catch (err) {
+      markRedisDown(err);
+    }
+  }
+  if (!found) {
+    const entry = memory.get(key);
+    if (entry && entry.resetAt > Date.now()) {
+      count = entry.count;
+      ttlMs = entry.resetAt - Date.now();
+    }
+  }
+  return {
+    allowed: count < rule.limit,
+    limit: rule.limit,
+    remaining: Math.max(0, rule.limit - count),
+    retryAfterSec: Math.max(1, Math.ceil(ttlMs / 1000)),
+  };
+}
+
 /** Forget the counter, e.g. after a successful sign-in. */
 export async function resetRateLimit(rule: RateLimitRule, identifier: string): Promise<void> {
   const key = keyFor(rule, identifier);
@@ -210,11 +244,23 @@ export function tooManyRequests(result: RateLimitResult, message = "Too many req
 }
 
 /**
- * The caller's address, from the proxy header. Run the app behind a proxy that
- * sets X-Forwarded-For (any host or load balancer does). The address alone is
- * not trusted for anything important: logins are also limited per account.
+ * The caller's address, from the proxy's X-Forwarded-For header.
+ *
+ * A proxy appends the address it saw to whatever the client already sent, so
+ * the first entry can be forged and the LAST entries are the trustworthy ones.
+ * TRUSTED_PROXY_HOPS is how many proxies sit in front of the app (default 1);
+ * the address is the one that many entries from the end. With no header the
+ * address is "unknown", and per-address limits should not be applied to it.
+ * Logins are also limited per account, so the address alone guards nothing.
  */
 export function clientIp(req: { headers: Headers }): string {
-  const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || req.headers.get("x-real-ip")?.trim() || "unknown";
+  const hops = Math.max(1, Number.parseInt(process.env.TRUSTED_PROXY_HOPS ?? "1", 10) || 1);
+  const chain = (req.headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((a) => a.trim())
+    .filter(Boolean);
+  const forwarded = chain[Math.max(0, chain.length - hops)];
+  return forwarded || req.headers.get("x-real-ip")?.trim() || UNKNOWN_IP;
 }
+
+export const UNKNOWN_IP = "unknown";

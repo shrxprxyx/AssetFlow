@@ -7,7 +7,7 @@ import {
   tooManyRequests,
   type RateLimitRule,
 } from "@/services/rateLimit";
-import { consumeLoginAttempt, clearLoginFailures, LOGIN_EMAIL_RULE } from "@/services/loginLimit";
+import { consumeLoginAttempt, clearLoginFailures, recordLoginFailure, LOGIN_EMAIL_RULE } from "@/services/loginLimit";
 
 const rule: RateLimitRule = { name: "test", limit: 3, windowSec: 60 };
 
@@ -95,8 +95,17 @@ describe("tooManyRequests", () => {
 describe("clientIp", () => {
   const req = (headers: Record<string, string>) => new NextRequest("http://localhost/x", { headers });
 
-  it("uses the first address in X-Forwarded-For", () => {
-    expect(clientIp(req({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" }))).toBe("203.0.113.7");
+  it("uses the address the proxy appended, not one the client forged at the front", () => {
+    expect(clientIp(req({ "x-forwarded-for": "6.6.6.6, 203.0.113.7" }))).toBe("203.0.113.7");
+  });
+
+  it("counts TRUSTED_PROXY_HOPS entries from the end when more proxies are in front", () => {
+    process.env.TRUSTED_PROXY_HOPS = "2";
+    try {
+      expect(clientIp(req({ "x-forwarded-for": "6.6.6.6, 203.0.113.7, 10.0.0.1" }))).toBe("203.0.113.7");
+    } finally {
+      delete process.env.TRUSTED_PROXY_HOPS;
+    }
   });
 
   it("falls back to X-Real-IP", () => {
@@ -126,11 +135,28 @@ describe("login attempts", () => {
     }
   });
 
-  it("one address trying many accounts is stopped by the per-address limit", async () => {
-    let last = { allowed: true };
-    for (let i = 0; i < 40; i++) last = await consumeLoginAttempt(`user${i}@x.com`, "9.9.9.9");
+  it("one address failing on many accounts is stopped by the per-address limit", async () => {
+    for (let i = 0; i < 30; i++) {
+      await consumeLoginAttempt(`user${i}@x.com`, "9.9.9.9");
+      await recordLoginFailure("9.9.9.9");
+    }
 
-    expect(last.allowed).toBe(false);
+    expect((await consumeLoginAttempt("next@x.com", "9.9.9.9")).allowed).toBe(false);
     expect((await consumeLoginAttempt("fresh@x.com", "8.8.8.8")).allowed).toBe(true);
+  });
+
+  it("successful sign-ins from one address never use up its limit", async () => {
+    for (let i = 0; i < 100; i++) {
+      expect((await consumeLoginAttempt(`ok${i}@x.com`, "7.7.7.7")).allowed).toBe(true);
+    }
+  });
+
+  it("an unknown address is not limited by address", async () => {
+    for (let i = 0; i < 40; i++) {
+      await consumeLoginAttempt(`u${i}@x.com`, "unknown");
+      await recordLoginFailure("unknown");
+    }
+
+    expect((await consumeLoginAttempt("another@x.com", "unknown")).allowed).toBe(true);
   });
 });

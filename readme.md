@@ -184,6 +184,7 @@ All settings are environment variables, read from `.env` locally. Never commit `
 | `AUTH_SECRET` | yes | Signs session tokens. Generate with `npx auth secret`; use a different value per environment |
 | `APP_URL` | production | Public base address used in emailed links. Always taken from configuration, never from the request |
 | `AUTH_URL` | production | Public address NextAuth trusts. On a real server set it to the public URL |
+| `TRUSTED_PROXY_HOPS` | no | Proxies in front of the app, default `1`. The caller address is that many entries from the end of `X-Forwarded-For` |
 | `AUTH_TRUST_HOST` | local prod runs | Set to `true` for local production-mode runs such as load tests. Not needed in development |
 | `UPLOAD_DIR` | no | Folder for uploaded photos (default `./uploads`, not in git) |
 | `SMTP_HOST` | no | Enables real email. Without it, emails are printed to the console |
@@ -326,7 +327,7 @@ Counters live in Redis (one fixed window per key), so the limits hold across eve
 | Any POST, PUT, PATCH, DELETE | 120 / minute | signed-in user |
 | Photo upload | 30 / 10 min | signed-in user, on top of the write limit |
 
-Reads are not limited. All numbers live in `src/services/rateLimit.ts` (`LIMITS`). The caller address comes from `X-Forwarded-For`, so run the app behind a proxy or load balancer that sets it.
+Reads are not limited. All numbers live in `src/services/rateLimit.ts` (`LIMITS`). The caller address comes from the end of `X-Forwarded-For` (the entry your own proxy appended; set `TRUSTED_PROXY_HOPS` if more than one proxy is in front), so run the app behind a proxy or load balancer that sets it. Sign-in counts failed attempts per address, so an office signing in correctly is never locked out; without the header there is no per-address limit and only the per-account limit applies.
 
 ## Feature reference
 
@@ -593,7 +594,7 @@ After fixing the cause, retry one with `UPDATE "ActivityLog" SET "processAttempt
 - A photo that is replaced or removed stays on disk, and photos uploaded but never saved are not cleaned up.
 - Local-disk photo storage assumes one server or a shared volume.
 - Emails are queued with retries but are not part of the outbox, so an email can be lost if the server dies between the change and the queueing.
-- The caller address used for rate limiting comes from `X-Forwarded-For`; without a proxy that sets it, per-address limits are less meaningful.
+- The caller address used for rate limiting comes from the end of `X-Forwarded-For`; without a proxy that sets it there is no per-address limit (per-account limits still apply to sign-in).
 
 ## Project structure
 
