@@ -31,7 +31,6 @@ enum AssetCondition {
 enum AssetStatus {
   AVAILABLE
   ALLOCATED
-  RESERVED
   UNDER_MAINTENANCE
   LOST
   RETIRED
@@ -46,7 +45,6 @@ enum HolderType {
 enum AllocationStatus {
   ACTIVE
   RETURNED
-  OVERDUE
 }
 
 enum TransferStatus {
@@ -396,7 +394,6 @@ model AuditFinding {
   status           FindingStatus
   auditorNotes     String?
   conditionBefore  AssetCondition?
-  conditionAfter   AssetCondition?
   // PENDING until an Asset Manager / Admin decides: APPROVED or REJECTED.
   resolutionStatus String          @default("PENDING")
   resolvedBy       Int?

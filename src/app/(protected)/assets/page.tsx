@@ -32,7 +32,6 @@ type Department = { id: number; name: string; status: "ACTIVE" | "INACTIVE" };
 type AssetStatus =
   | "AVAILABLE"
   | "ALLOCATED"
-  | "RESERVED"
   | "UNDER_MAINTENANCE"
   | "LOST"
   | "RETIRED"
@@ -89,7 +88,6 @@ const EMPTY_FORM: FormState = {
 const STATUS_STYLES: Record<string, string> = {
   AVAILABLE: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
   ALLOCATED: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
-  RESERVED: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
   UNDER_MAINTENANCE: "bg-orange-500/15 text-orange-600 dark:text-orange-400",
   LOST: "bg-destructive/15 text-destructive",
   RETIRED: "bg-muted text-muted-foreground",
@@ -99,7 +97,6 @@ const STATUS_STYLES: Record<string, string> = {
 const STATUS_OPTIONS = [
   "AVAILABLE",
   "ALLOCATED",
-  "RESERVED",
   "UNDER_MAINTENANCE",
   "LOST",
   "RETIRED",
@@ -116,7 +113,6 @@ const MARK_LOST: LifecycleAction = { target: "LOST", label: "Mark lost", danger:
 const LIFECYCLE_ACTIONS: Record<AssetStatus, LifecycleAction[]> = {
   AVAILABLE: [{ target: "RETIRED", label: "Retire" }, MARK_LOST],
   ALLOCATED: [MARK_LOST],
-  RESERVED: [MARK_LOST],
   UNDER_MAINTENANCE: [MARK_LOST],
   LOST: [{ target: "AVAILABLE", label: "Mark found" }, { target: "RETIRED", label: "Retire" }],
   RETIRED: [{ target: "DISPOSED", label: "Dispose", danger: true }],

@@ -58,7 +58,7 @@ interface Allocation {
   holderId: number | null;
   holderDeptId: number | null;
   holderType: "EMPLOYEE" | "DEPARTMENT";
-  status: "ACTIVE" | "RETURNED" | "OVERDUE";
+  status: "ACTIVE" | "RETURNED";
   allocatedDate: Date;
   expectedReturnDate?: Date | null;
   returnedDate?: Date | null;
