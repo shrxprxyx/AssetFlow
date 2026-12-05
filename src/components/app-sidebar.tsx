@@ -43,7 +43,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Resource Booking", href: "/bookings", icon: Calendar },
       { label: "Audit Cycles", href: "/audits", icon: CheckSquare, roles: MANAGERS },
-      { label: "Reports", href: "/reports", icon: FileText, roles: MANAGERS },
+      { label: "Reports", href: "/reports", icon: FileText, roles: ["ADMIN", "ASSET_MANAGER"] },
       { label: "Activity & Notifications", href: "/activity", icon: Clock },
     ],
   },

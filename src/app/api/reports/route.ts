@@ -3,8 +3,8 @@ import { getReportsSummary } from "@/services/reports";
 import { requireAuth } from "@/services/guards";
 
 export async function GET() {
-  // Org-wide analytics: managers only (spec: "Give managers actionable insight").
-  const guard = await requireAuth("ADMIN", "ASSET_MANAGER", "DEPARTMENT_HEAD");
+  // Org-wide analytics: Admin and Asset Manager only (spec: "Give managers actionable insight").
+  const guard = await requireAuth("ADMIN", "ASSET_MANAGER");
   if (!guard.ok) return guard.response;
 
   const data = await getReportsSummary();

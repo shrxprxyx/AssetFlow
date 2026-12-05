@@ -385,7 +385,7 @@ Assets and maintenance requests can carry a photo. The form uploads the file to 
 |---|---|
 | **Admin** | Departments, categories, audit cycles, employee and role management, everything an Asset Manager can do |
 | **Asset Manager** | Register, edit and allocate assets, lost / found / retire / dispose, approve transfers and maintenance, cancel any booking, record audit findings |
-| **Department Head** | View department assets (owned by the department, held by it or its people, or held by themselves) and free stock to hand out, approve department transfer requests, allocate within their department, book shared resources |
+| **Department Head** | View department assets (owned by the department, held by it or its people, or held by themselves) and free stock to hand out, approve department transfer requests, allocate within their department, book shared resources, open the audit cycles they are assigned to (no reports) |
 | **Employee** | View the assets they hold, book resources, raise maintenance requests, request transfers and returns |
 
 The asset registry, an asset's detail and its history follow these rules; an asset you may not see answers `404`. To ask for an asset someone else holds, or to report one broken, a form finds it with `GET /api/assets/lookup`, which shows only its tag, name and status, never who holds it.
@@ -461,8 +461,8 @@ Base URL: `/api` (route handlers under `src/app/api/`). Sessions use NextAuth's 
 | `GET` | `/api/notifications` | Signed in | Your notifications |
 | `POST` | `/api/notifications` | Signed in | Mark your notifications read |
 | `GET` | `/api/notifications/stream` | Signed in | Event stream: `notification` when you get new ones (max 5 open per user) |
-| `GET` | `/api/reports`, `/api/dashboard` | Managers / signed in | Utilisation, maintenance frequency, KPIs |
-| `GET` | `/api/reports/heatmap?days=7\|30\|90&tz=` | Managers | Booking utilisation by weekday and hour (cancelled bookings excluded) |
+| `GET` | `/api/reports`, `/api/dashboard` | Admin, Asset Manager / signed in | Utilisation, maintenance frequency, KPIs |
+| `GET` | `/api/reports/heatmap?days=7\|30\|90&tz=` | Admin, Asset Manager | Booking utilisation by weekday and hour (cancelled bookings excluded) |
 
 ## Data model
 

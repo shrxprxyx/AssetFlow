@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/services/prisma";
-import { getAssetsInScope } from "@/services/audits";
+import { cyclesVisibleTo, getAssetsInScope } from "@/services/audits";
 import { requireAuth } from "@/services/guards";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -16,8 +16,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     );
   }
 
-  const cycle = await prisma.auditCycle.findUnique({
-    where: { id: cycleId },
+  const cycle = await prisma.auditCycle.findFirst({
+    where: { id: cycleId, ...cyclesVisibleTo(guard.user) },
   });
 
   if (!cycle) {

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/services/prisma";
 import { requireAuth } from "@/services/guards";
-import { FLAGGED_STATUSES } from "@/services/audits";
+import { cyclesVisibleTo, FLAGGED_STATUSES } from "@/services/audits";
 
 // GET /api/audit-cycles/:id/discrepancies
 // The discrepancy report: every asset an auditor flagged as Missing or Damaged,
@@ -15,8 +15,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "invalid_id", message: "Invalid audit cycle id" }, { status: 400 });
   }
 
-  const cycle = await prisma.auditCycle.findUnique({
-    where: { id: cycleId },
+  const cycle = await prisma.auditCycle.findFirst({
+    where: { id: cycleId, ...cyclesVisibleTo(guard.user) },
     select: { id: true, name: true, status: true },
   });
   if (!cycle) {

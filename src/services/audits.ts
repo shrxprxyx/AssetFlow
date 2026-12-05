@@ -4,6 +4,14 @@ import { scopeWhere, type CycleScope } from "@/utils/auditScope";
 
 export { scopeWhere, FLAGGED_STATUSES, discrepancyIsOpen } from "@/utils/auditScope";
 
+/**
+ * Which audit cycles a person may open. Admins and Asset Managers see all of
+ * them; a Department Head only the cycles they are assigned to audit.
+ */
+export function cyclesVisibleTo(user: { userId: number; role: string }): Prisma.AuditCycleWhereInput {
+  return user.role === "DEPARTMENT_HEAD" ? { assignments: { some: { auditorId: user.userId } } } : {};
+}
+
 export type ScopedAsset = {
   id: number;
   assetTag: string;

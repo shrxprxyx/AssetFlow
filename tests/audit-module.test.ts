@@ -397,7 +397,10 @@ describe("audit module", () => {
 
       const head = await createUser({ role: "DEPARTMENT_HEAD" });
       signInAs(head);
-      expect((await get()).body.permissions).toEqual({ canRecord: false, canResolve: false, canManageAuditors: false });
+      expect((await get()).status).toBe(404); // not assigned to this cycle
+
+      await prisma.auditAssignment.create({ data: { cycleId, auditorId: head.id } });
+      expect((await get()).body.permissions).toEqual({ canRecord: true, canResolve: false, canManageAuditors: false });
     });
   });
 });

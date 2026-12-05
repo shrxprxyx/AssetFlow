@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/services/prisma";
 import { auditCycleSchema } from "@/utils/schemas";
-import { countAssetsInScope, validateAuditors } from "@/services/audits";
+import { countAssetsInScope, cyclesVisibleTo, validateAuditors } from "@/services/audits";
 import { readJson, validationError } from "@/utils/http";
 import { recordActivity, dispatchActivity } from "@/services/outbox";
 import { requireAuth, requireWriteAuth } from "@/services/guards";
@@ -17,13 +17,15 @@ export async function GET(req: NextRequest) {
   if (!paging.ok) return paging.response;
   const { skip, take } = paging.page;
 
+  const where = cyclesVisibleTo(guard.user);
   const [cycles, total, departments] = await Promise.all([
     prisma.auditCycle.findMany({
+      where,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip,
       take,
     }),
-    prisma.auditCycle.count(),
+    prisma.auditCycle.count({ where }),
     prisma.department.findMany({
       where: { status: "ACTIVE" },
       select: { id: true, name: true },

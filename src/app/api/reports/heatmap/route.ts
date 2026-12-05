@@ -9,7 +9,7 @@ const ALLOWED_DAYS = [7, 30, 90];
 //   ?days=7|30|90   window of whole local days ending yesterday (default 30)
 //   ?tz=Asia/Calcutta   zone the hours are read in (default UTC)
 export async function GET(req: NextRequest) {
-  const guard = await requireAuth("ADMIN", "ASSET_MANAGER", "DEPARTMENT_HEAD");
+  const guard = await requireAuth("ADMIN", "ASSET_MANAGER");
   if (!guard.ok) return guard.response;
 
   const { searchParams } = new URL(req.url);
