@@ -157,8 +157,8 @@ export function LoginForm({ onSubmit, isLoading = false }: LoginFormProps) {
     try {
       setApiError("");
       await onSubmit(data);
-    } catch (err: any) {
-      setApiError(err.message || "Login failed");
+    } catch (err) {
+      setApiError((err instanceof Error && err.message) || "Login failed");
     }
   };
 
@@ -235,8 +235,8 @@ export function SignupForm({ onSubmit, isLoading = false }: SignupFormProps) {
     try {
       setApiError("");
       await onSubmit(data);
-    } catch (err: any) {
-      setApiError(err.message || "Signup failed");
+    } catch (err) {
+      setApiError((err instanceof Error && err.message) || "Signup failed");
     }
   };
 

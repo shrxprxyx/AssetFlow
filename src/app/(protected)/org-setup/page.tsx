@@ -531,7 +531,7 @@ function EmployeesTab() {
 
       <p className="text-sm text-muted-foreground">
         {total} employee{total !== 1 ? "s" : ""}. Assign departments, change roles,
-        and activate or deactivate accounts. Admin accounts can't be changed here.
+        and activate or deactivate accounts. Admin accounts can&apos;t be changed here.
       </p>
 
       {employees.length === 0 ? (

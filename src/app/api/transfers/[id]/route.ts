@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { approveTransfer, rejectTransfer, cancelTransfer } from "@/services/transfers";
 import { requireWriteAuth } from "@/services/guards";
+import { isHttpError } from "@/utils/http";
 
 const bodySchema = z.object({ action: z.enum(["approve", "reject", "cancel"]) });
 
@@ -57,8 +58,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
 
     return NextResponse.json({ success: true, action });
-  } catch (e: any) {
-    if (e?.status && e?.body) return NextResponse.json(e.body, { status: e.status });
+  } catch (e) {
+    if (isHttpError(e)) return NextResponse.json(e.body, { status: e.status });
     console.error(e);
     return NextResponse.json(
       { error: "server_error", message: "Something went wrong updating the transfer request" },

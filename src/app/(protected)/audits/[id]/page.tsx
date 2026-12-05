@@ -406,7 +406,7 @@ export default function AuditCycleDetailPage() {
         {checklist.length === 0 && (
           <div className="p-6 text-center text-sm text-muted-foreground">
             <HelpCircle className="mx-auto mb-2" size={20} />
-            No assets fall in this audit's scope.
+            No assets fall in this audit&apos;s scope.
           </div>
         )}
       </div>

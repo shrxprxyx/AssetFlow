@@ -4,7 +4,7 @@ import { maintenanceRequestSchema } from "@/utils/schemas";
 import { raiseMaintenanceRequest } from "@/services/maintenance";
 import { prisma } from "@/services/prisma";
 import { requireAuth, requireWriteAuth } from "@/services/guards";
-import { readJson, validationError } from "@/utils/http";
+import { isHttpError, readJson, validationError } from "@/utils/http";
 import { parsePagination, paginated } from "@/utils/pagination";
 
 // GET /api/maintenance-requests?page=1&pageSize=25
@@ -73,8 +73,8 @@ export async function POST(req: NextRequest) {
       resourceId: r.id,
     }));
     return NextResponse.json({ request }, { status: 201 });
-  } catch (e: any) {
-    if (e?.status) return NextResponse.json(e.body, { status: e.status });
+  } catch (e) {
+    if (isHttpError(e)) return NextResponse.json(e.body, { status: e.status });
     console.error(e);
     return NextResponse.json(
       { error: "server_error", message: "Something went wrong raising the request" },

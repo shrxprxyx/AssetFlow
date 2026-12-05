@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/services/prisma";
 import { requireAuth, requireWriteAuth } from "@/services/guards";
-import { readJson, validationError } from "@/utils/http";
+import { isHttpError, readJson, validationError } from "@/utils/http";
 import { updateAsset } from "@/services/assetLifecycle";
 import { photoUrlSchema } from "@/utils/schemas";
 
@@ -85,8 +85,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       changes: { fields: Object.keys(parsed.data) },
     });
     return NextResponse.json(asset);
-  } catch (e: any) {
-    if (e?.status && e?.body) return NextResponse.json(e.body, { status: e.status });
+  } catch (e) {
+    if (isHttpError(e)) return NextResponse.json(e.body, { status: e.status });
     console.error(e);
     return NextResponse.json({ error: "server_error", message: "Failed to update asset" }, { status: 500 });
   }

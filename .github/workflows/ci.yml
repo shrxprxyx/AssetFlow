@@ -73,9 +73,6 @@ jobs:
     name: Lint
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Reports problems without failing the run. The project has lint errors that
-    # have not been fixed yet; remove this line once `npm run lint` is clean.
-    continue-on-error: true
 
     steps:
       - uses: actions/checkout@v4

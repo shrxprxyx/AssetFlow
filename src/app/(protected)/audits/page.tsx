@@ -51,7 +51,7 @@ export default function AuditsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useState(() => ({
     name: "",
     scopeType: "ALL" as "ALL" | "DEPARTMENT" | "LOCATION",
     scopeId: "",
@@ -59,7 +59,7 @@ export default function AuditsPage() {
     auditorIds: [] as number[],
     startDate: new Date().toISOString().slice(0, 10),
     endDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
-  });
+  }));
 
   function refetch() {
     setLoading(true);

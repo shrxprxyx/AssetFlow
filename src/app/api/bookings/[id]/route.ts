@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cancelBookingAs, rescheduleBookingAs } from "@/services/bookings";
 import { bookingRescheduleSchema } from "@/utils/schemas";
 import { requireWriteAuth } from "@/services/guards";
-import { readJson, validationError } from "@/utils/http";
+import { isHttpError, readJson, validationError } from "@/utils/http";
 
 // DELETE /api/bookings/:id  -> cancels the booking (it stays in the table as CANCELLED)
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -24,8 +24,8 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
       resourceId: id,
     });
     return NextResponse.json({ booking });
-  } catch (e: any) {
-    if (e?.status && e?.body) return NextResponse.json(e.body, { status: e.status });
+  } catch (e) {
+    if (isHttpError(e)) return NextResponse.json(e.body, { status: e.status });
     console.error(e);
     return NextResponse.json(
       { error: "server_error", message: "Something went wrong cancelling the booking" },
@@ -63,8 +63,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       },
     }));
     return NextResponse.json({ booking });
-  } catch (e: any) {
-    if (e?.status && e?.body) return NextResponse.json(e.body, { status: e.status });
+  } catch (e) {
+    if (isHttpError(e)) return NextResponse.json(e.body, { status: e.status });
     console.error(e);
     return NextResponse.json(
       { error: "server_error", message: "Something went wrong rescheduling the booking" },

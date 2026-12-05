@@ -336,7 +336,7 @@ export default function MaintenancePage() {
                       )}
 
                       {col.stage === "RESOLVED" && r.resolutionNotes && (
-                        <p className="text-xs text-muted-foreground italic">"{r.resolutionNotes}"</p>
+                        <p className="text-xs text-muted-foreground italic">&quot;{r.resolutionNotes}&quot;</p>
                       )}
                     </Card>
                   ))}

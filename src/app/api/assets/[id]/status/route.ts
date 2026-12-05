@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireWriteAuth } from "@/services/guards";
-import { readJson, validationError } from "@/utils/http";
+import { isHttpError, readJson, validationError } from "@/utils/http";
 import { changeAssetStatus } from "@/services/assetLifecycle";
 
 const statusSchema = z.object({
@@ -51,8 +51,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       asset: result.asset,
       cancelledBookings: result.cancelledBookingIds.length,
     });
-  } catch (e: any) {
-    if (e?.status && e?.body) return NextResponse.json(e.body, { status: e.status });
+  } catch (e) {
+    if (isHttpError(e)) return NextResponse.json(e.body, { status: e.status });
     console.error(e);
     return NextResponse.json({ error: "server_error", message: "Failed to change asset status" }, { status: 500 });
   }

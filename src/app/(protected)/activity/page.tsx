@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import {
   Card,
   CardHeader,
@@ -29,10 +29,12 @@ interface ActivityLog {
   actorId?: number;
   actor?: { firstName: string; lastName: string };
   timestamp: string;
-  changes?: Record<string, any>;
+  changes?: Record<string, unknown>;
 }
 
-const ACTION_LABELS: Record<string, { label: string; variant: string }> = {
+type BadgeVariant = NonNullable<ComponentProps<typeof Badge>["variant"]>;
+
+const ACTION_LABELS: Record<string, { label: string; variant: BadgeVariant }> = {
   ASSET_ALLOCATED: { label: "Asset Allocated", variant: "info" },
   ASSET_RETURNED: { label: "Asset Returned", variant: "success" },
   ASSET_REGISTERED: { label: "Asset Registered", variant: "info" },
@@ -176,12 +178,11 @@ export default function ActivityPage() {
                 </TableHeader>
                 <TableBody>
                   {filteredLogs.map((log) => {
-                    const actionInfo =
-                      ACTION_LABELS[log.action.toUpperCase()] ||
-                      ({
+                    const actionInfo: { label: string; variant: BadgeVariant } =
+                      ACTION_LABELS[log.action.toUpperCase()] || {
                         label: log.action.replace(/_/g, " "),
                         variant: "default",
-                      } as any);
+                      };
 
                     return (
                       <TableRow key={log.id}>
@@ -189,7 +190,7 @@ export default function ActivityPage() {
                           {formatDateTime(log.timestamp)}
                         </TableCell>
                         <TableCell>
-                          <Badge variant={actionInfo.variant as any}>
+                          <Badge variant={actionInfo.variant}>
                             {actionInfo.label}
                           </Badge>
                         </TableCell>

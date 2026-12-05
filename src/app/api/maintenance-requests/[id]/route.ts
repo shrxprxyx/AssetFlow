@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/services/prisma";
 import { requireWriteAuth } from "@/services/guards";
-import { readJson, validationError } from "@/utils/http";
+import { isHttpError, readJson, validationError } from "@/utils/http";
 import {
   approveMaintenanceRequest,
   rejectMaintenanceRequest,
@@ -131,8 +131,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
 
     return NextResponse.json({ error: "no_op", message: "No valid transition in request body" }, { status: 400 });
-  } catch (e: any) {
-    if (e?.status) return NextResponse.json(e.body, { status: e.status });
+  } catch (e) {
+    if (isHttpError(e)) return NextResponse.json(e.body, { status: e.status });
     console.error(e);
     return NextResponse.json(
       { error: "server_error", message: "Something went wrong updating the request" },

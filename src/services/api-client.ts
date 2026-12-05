@@ -2,8 +2,12 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 interface ApiErrorResponse {
   error?: string;
-  [key: string]: any;
+  message?: string;
+  [key: string]: unknown;
 }
+
+/** What the API answers: a bare list, or { data: [...], total }. Kept loose on purpose. */
+type ApiBody = { data?: unknown[]; total?: number; [key: string]: unknown };
 
 export class ApiError extends Error {
   constructor(
@@ -19,7 +23,7 @@ export class ApiError extends Error {
   }
 }
 
-async function apiCall<T = any>(
+async function apiCall<T = ApiBody>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
@@ -34,7 +38,7 @@ async function apiCall<T = any>(
     credentials: "include",
   });
 
-  let data: any;
+  let data: unknown;
   try {
     data = await response.json();
   } catch {
@@ -42,7 +46,7 @@ async function apiCall<T = any>(
   }
 
   if (!response.ok) {
-    throw new ApiError(response.status, data);
+    throw new ApiError(response.status, data as ApiErrorResponse);
   }
 
   return data as T;
@@ -85,14 +89,14 @@ export const departmentApi = {
     return Array.isArray(data) ? data : data.data || [];
   },
 
-  create: async (payload: any) => {
+  create: async (payload: unknown) => {
     return apiCall("/departments", {
       method: "POST",
       body: JSON.stringify(payload),
     });
   },
 
-  update: async (id: number, payload: any) => {
+  update: async (id: number, payload: unknown) => {
     return apiCall(`/departments/${id}`, {
       method: "PUT",
       body: JSON.stringify(payload),
@@ -111,14 +115,14 @@ export const assetCategoryApi = {
     return Array.isArray(data) ? data : data.data || [];
   },
 
-  create: async (payload: any) => {
+  create: async (payload: unknown) => {
     return apiCall("/asset-categories", {
       method: "POST",
       body: JSON.stringify(payload),
     });
   },
 
-  update: async (id: number, payload: any) => {
+  update: async (id: number, payload: unknown) => {
     return apiCall(`/asset-categories/${id}`, {
       method: "PUT",
       body: JSON.stringify(payload),
@@ -128,7 +132,7 @@ export const assetCategoryApi = {
 
 // ── Asset Endpoints ─────────────────────────────────
 export const assetApi = {
-  list: async (query?: Record<string, any>) => {
+  list: async (query?: Record<string, unknown>) => {
     const params = new URLSearchParams();
     if (query) {
       Object.entries(query).forEach(([key, value]) => {
@@ -148,14 +152,14 @@ export const assetApi = {
     return apiCall(`/assets/${id}`, { method: "GET" });
   },
 
-  create: async (payload: any) => {
+  create: async (payload: unknown) => {
     return apiCall("/assets", {
       method: "POST",
       body: JSON.stringify(payload),
     });
   },
 
-  update: async (id: number, payload: any) => {
+  update: async (id: number, payload: unknown) => {
     return apiCall(`/assets/${id}`, {
       method: "PUT",
       body: JSON.stringify(payload),
@@ -165,7 +169,7 @@ export const assetApi = {
 
 // ── Allocation Endpoints ────────────────────────────
 export const allocationApi = {
-  list: async (query?: Record<string, any>) => {
+  list: async (query?: Record<string, unknown>) => {
     const params = new URLSearchParams();
     if (query) {
       Object.entries(query).forEach(([key, value]) => {
@@ -178,14 +182,14 @@ export const allocationApi = {
     return Array.isArray(data) ? data : data.data || [];
   },
 
-  create: async (payload: any) => {
+  create: async (payload: unknown) => {
     return apiCall("/allocations", {
       method: "POST",
       body: JSON.stringify(payload),
     });
   },
 
-  return: async (id: number, payload: any) => {
+  return: async (id: number, payload: unknown) => {
     return apiCall(`/allocations/${id}/return`, {
       method: "POST",
       body: JSON.stringify(payload),
@@ -195,7 +199,7 @@ export const allocationApi = {
 
 // ── Transfer Request Endpoints ──────────────────────
 export const transferApi = {
-  create: async (payload: any) => {
+  create: async (payload: unknown) => {
     // Real route is /allocations/transfer, not /transfers - and transfers
     // auto-approve per the build plan (no manual approval step was built),
     // so this single call is the whole flow.
@@ -243,7 +247,7 @@ export const bookingApi = {
     return Array.isArray(data) ? data : data.data || [];
   },
 
-  create: async (payload: any) => {
+  create: async (payload: unknown) => {
     return apiCall("/bookings", {
       method: "POST",
       body: JSON.stringify(payload),
@@ -260,7 +264,7 @@ export const maintenanceApi = {
     return Array.isArray(data) ? data : data.data || [];
   },
 
-  create: async (payload: any) => {
+  create: async (payload: unknown) => {
     return apiCall("/maintenance-requests", {
       method: "POST",
       body: JSON.stringify(payload),
@@ -277,7 +281,7 @@ export const maintenanceApi = {
 
 // ── Audit Endpoints ────────────────────────────────
 export const auditApi = {
-  createCycle: async (payload: any) => {
+  createCycle: async (payload: unknown) => {
     return apiCall("/audit-cycles", {
       method: "POST",
       body: JSON.stringify(payload),
@@ -295,7 +299,7 @@ export const auditApi = {
 
   // Real route is nested under the cycle (PATCH, not POST) and needs
   // cycleId in the path - the finding record has no meaning outside a cycle.
-  recordFinding: async (cycleId: number, payload: any) => {
+  recordFinding: async (cycleId: number, payload: unknown) => {
     return apiCall(`/audit-cycles/${cycleId}/findings`, {
       method: "PATCH",
       body: JSON.stringify(payload),

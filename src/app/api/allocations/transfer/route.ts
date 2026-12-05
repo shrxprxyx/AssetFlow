@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { TransferAssetSchema } from "@/utils/schemas";
 import { createTransferRequest } from "@/services/transfers";
 import { requireWriteAuth } from "@/services/guards";
+import { isHttpError } from "@/utils/http";
 
 // Creates a transfer REQUEST. The asset doesn't move until it's approved
 // (managers' own requests are approved immediately; see services/transfers.ts).
@@ -50,8 +51,8 @@ export async function POST(req: NextRequest) {
       },
       { status: 201 }
     );
-  } catch (e: any) {
-    if (e?.status && e?.body) return NextResponse.json(e.body, { status: e.status });
+  } catch (e) {
+    if (isHttpError(e)) return NextResponse.json(e.body, { status: e.status });
     console.error(e);
     return NextResponse.json(
       { error: "server_error", message: "Something went wrong creating the transfer request" },
