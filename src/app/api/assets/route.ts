@@ -1,5 +1,6 @@
 import { prisma, Prisma } from '@/services/prisma';
 import { CreateAssetSchema } from '@/utils/schemas';
+import { checkCustomValues, type CustomField } from '@/utils/customFields';
 import { NextRequest, NextResponse } from 'next/server';
 import { AssetStatus } from '@prisma/client';
 import { requireAuth, requireWriteAuth } from '@/services/guards';
@@ -27,6 +28,14 @@ export async function POST(req: NextRequest) {
     if (!category) {
       return NextResponse.json(
         { error: 'validation_error', message: 'Category not found', field: 'categoryId' },
+        { status: 400 }
+      );
+    }
+
+    const custom = checkCustomValues(category.customFields as CustomField[], data.customValues);
+    if (!custom.ok) {
+      return NextResponse.json(
+        { error: 'validation_error', message: custom.message, field: 'customValues' },
         { status: 400 }
       );
     }
@@ -60,6 +69,7 @@ export async function POST(req: NextRequest) {
             photoUrl: data.photoUrl,
             notes: data.notes,
             departmentId: data.departmentId ?? null,
+            customValues: custom.values,
             status: 'AVAILABLE',
           },
           include: {

@@ -372,6 +372,13 @@ The bell opens one `EventSource` to `GET /api/notifications/stream`. Whenever no
 - A stream ends after 30 minutes and the browser reconnects by itself, which re-checks the session.
 - If Redis is down, only the process that created the notification pushes it; a 60-second refresh catches the rest.
 
+### Category custom fields
+
+A category can list extra fields for its assets (Screen 3, Tab B of the problem statement), for example "Warranty (months)" on Electronics. Each field has a name, a type (text, number or date) and a required flag, and keeps a stable `key` so renaming it never loses saved values. Admins and Asset Managers set them when creating a category or with **Edit fields**; the asset form then shows those fields for the chosen category.
+
+- **Checked on the server.** `POST /api/assets` and `PATCH /api/assets/:id` check `customValues` against the category: unknown fields, wrong types, impossible dates and missing required fields are refused with `400`. Changing an asset's category needs values for the new category's fields.
+- **Editing a category's fields does not rewrite existing assets.** A new required field applies the next time an asset is created or its category or values are saved; a field removed from the category keeps no visible value, and the old value is dropped the next time the asset's values are saved.
+
 ### Photo uploads
 
 Assets and maintenance requests can carry a photo. The form uploads the file to `POST /api/uploads` (multipart, field `file`), receives a path such as `/api/files/<random>.jpg`, and saves that path in `photoUrl`. `GET /api/files/<name>` serves it to signed-in users only.
@@ -473,8 +480,8 @@ Base URL: `/api` (route handlers under `src/app/api/`). Sessions use NextAuth's 
 | `User` | email, passwordHash, role, departmentId, status, emailVerifiedAt, sessionVersion | `email` unique (stored lowercase); roles writable only via the Admin-guarded promote endpoint |
 | `EmailVerificationToken` | userId, tokenHash, expiresAt, usedAt | Only a hash is stored; single use |
 | `Department` | name, parentDeptId, headId, status | Self-referencing FK; the API refuses parent loops |
-| `AssetCategory` | name, customFields (JSON) | `name` unique |
-| `Asset` | assetTag, categoryId, departmentId, serialNumber, condition, location, isBookable, status | `assetTag` and `serialNumber` unique; `departmentId` is the owning department (optional, stays put while the asset is lent out; the holder is the active `Allocation`); a department that owns assets cannot be deleted |
+| `AssetCategory` | name, description, customFields (JSON list of `{ key, label, type, required }`) | `name` unique; at most 20 fields, keys unique |
+| `Asset` | assetTag, categoryId, departmentId, serialNumber, condition, location, isBookable, status, customValues (JSON, keyed by the category's field keys) | `assetTag` and `serialNumber` unique; `departmentId` is the owning department (optional, stays put while the asset is lent out; the holder is the active `Allocation`); a department that owns assets cannot be deleted |
 | `AssetHistory` | assetId, fromStatus, toStatus, actorId, reason | Immutable log of every status transition |
 | `Allocation` | assetId, holderId, expectedReturnDate, status | **Partial unique index: one `ACTIVE` allocation per asset**; index on `(assetId, status)` |
 | `TransferRequest` | assetId, fromHolderId, toHolderId, status | Pending, approved, rejected, cancelled |

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,8 @@ import { LoadingState, EmptyState } from "@/components/ui";
 import { Pager } from "@/components/pager";
 import { SearchSelect } from "@/components/search-select";
 import { cn } from "@/utils/utils";
+import { CategoryFieldsEditor, type DraftField } from "@/components/category-fields-editor";
+import { withKeys, type CustomField } from "@/utils/customFields";
 
 // ── Types ──────────────────────────────────────────────
 
@@ -25,6 +27,7 @@ type Category = {
   id: number;
   name: string;
   description: string | null;
+  customFields: CustomField[];
 };
 
 type Employee = {
@@ -326,7 +329,13 @@ function CategoriesTab() {
   const [error, setError] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [form, setForm] = useState({ name: "", description: "" });
+  const [form, setForm] = useState<{ name: string; description: string; fields: DraftField[] }>({
+    name: "",
+    description: "",
+    fields: [],
+  });
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editFields, setEditFields] = useState<DraftField[]>([]);
 
   async function refetch() {
     setLoading(true);
@@ -358,17 +367,35 @@ function CategoriesTab() {
         body: JSON.stringify({
           name: form.name,
           description: form.description || undefined,
+          customFields: withKeys(form.fields),
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to create category");
-      setForm({ name: "", description: "" });
+      if (!res.ok) throw new Error(data.message || data.error || "Failed to create category");
+      setForm({ name: "", description: "", fields: [] });
       setShowForm(false);
       refetch();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to create category");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function saveFields(id: number) {
+    setError("");
+    try {
+      const res = await fetch("/api/asset-categories", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, customFields: withKeys(editFields) }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || data.error || "Failed to save fields");
+      setEditingId(null);
+      refetch();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to save fields");
     }
   }
 
@@ -423,6 +450,7 @@ function CategoriesTab() {
               className="h-10 px-3 rounded-lg bg-background border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-3 focus:ring-ring/50"
             />
           </div>
+          <CategoryFieldsEditor fields={form.fields} onChange={(fields) => setForm({ ...form, fields })} />
           <Button className='cursor-pointer' onClick={createCategory} disabled={submitting}>
             {submitting ? "Creating..." : "Create Category"}
           </Button>
@@ -438,20 +466,52 @@ function CategoriesTab() {
               <tr>
                 <th className="text-left px-4 py-3 font-medium text-muted-foreground">Name</th>
                 <th className="text-left px-4 py-3 font-medium text-muted-foreground">Description</th>
+                <th className="text-left px-4 py-3 font-medium text-muted-foreground">Extra fields</th>
                 <th className="text-right px-4 py-3 font-medium text-muted-foreground">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {categories.map((c) => (
-                <tr key={c.id}>
-                  <td className="px-4 py-3 text-foreground font-medium">{c.name}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{c.description || "—"}</td>
-                  <td className="px-4 py-3 text-right">
-                    <Button className='cursor-pointer' variant="destructive" size="sm" onClick={() => deleteCategory(c.id)}>
-                      Delete
-                    </Button>
-                  </td>
-                </tr>
+                <Fragment key={c.id}>
+                  <tr>
+                    <td className="px-4 py-3 text-foreground font-medium">{c.name}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{c.description || "—"}</td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {c.customFields.length === 0
+                        ? "—"
+                        : c.customFields.map((f) => `${f.label}${f.required ? " *" : ""}`).join(", ")}
+                    </td>
+                    <td className="px-4 py-3 text-right space-x-2">
+                      <Button
+                        className='cursor-pointer'
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setEditFields(editingId === c.id ? [] : c.customFields);
+                          setEditingId(editingId === c.id ? null : c.id);
+                        }}
+                      >
+                        {editingId === c.id ? "Cancel" : "Edit fields"}
+                      </Button>
+                      <Button className='cursor-pointer' variant="destructive" size="sm" onClick={() => deleteCategory(c.id)}>
+                        Delete
+                      </Button>
+                    </td>
+                  </tr>
+                  {editingId === c.id && (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-3 bg-muted/30 space-y-3">
+                        <CategoryFieldsEditor fields={editFields} onChange={setEditFields} />
+                        <p className="text-xs text-muted-foreground">
+                          Changes apply to new and edited assets. Assets already saved keep what they have.
+                        </p>
+                        <Button className='cursor-pointer' size="sm" onClick={() => saveFields(c.id)}>
+                          Save fields
+                        </Button>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               ))}
             </tbody>
           </table>

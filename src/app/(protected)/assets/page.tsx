@@ -23,10 +23,11 @@ import { AssetQrDialog } from "@/components/asset-qr-dialog";
 import { QrScanner } from "@/components/qr-scanner";
 import { tagFromScan } from "@/utils/qr";
 import { cn } from "@/utils/utils";
+import type { CustomField } from "@/utils/customFields";
 
 // ── Types ──────────────────────────────────────────────
 
-type Category = { id: number; name: string; description: string | null };
+type Category = { id: number; name: string; description: string | null; customFields: CustomField[] };
 type Department = { id: number; name: string; status: "ACTIVE" | "INACTIVE" };
 
 type AssetStatus =
@@ -55,6 +56,7 @@ type Asset = {
   status: AssetStatus;
   notes: string | null;
   photoUrl?: string | null;
+  customValues?: Record<string, string | number>;
   currentHolder?: { id: number; firstName: string; lastName: string } | null;
 };
 
@@ -70,6 +72,8 @@ type FormState = {
   isBookable: boolean;
   notes: string;
   photoUrl: string;
+  /** Values for the chosen category's extra fields, as typed. */
+  customValues: Record<string, string>;
 };
 
 const EMPTY_FORM: FormState = {
@@ -84,6 +88,7 @@ const EMPTY_FORM: FormState = {
   isBookable: false,
   notes: "",
   photoUrl: "",
+  customValues: {},
 };
 
 const STATUS_STYLES: Record<string, string> = {
@@ -190,7 +195,7 @@ function AssetFormFields({
       />
       <select
         value={form.categoryId}
-        onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
+        onChange={(e) => setForm({ ...form, categoryId: e.target.value, customValues: {} })}
         className={inputClass}
       >
         <option value="">Select category</option>
@@ -262,6 +267,21 @@ function AssetFormFields({
         onChange={(e) => setForm({ ...form, notes: e.target.value })}
         className={cn(inputClass, "sm:col-span-2")}
       />
+      {(categories.find((c) => String(c.id) === form.categoryId)?.customFields ?? []).map((f) => (
+        <label key={f.key} className="flex flex-col gap-1 text-xs text-muted-foreground">
+          <span>
+            {f.label}
+            {f.required ? " *" : ""}
+          </span>
+          <input
+            type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"}
+            step={f.type === "number" ? "any" : undefined}
+            value={form.customValues[f.key] ?? ""}
+            onChange={(e) => setForm({ ...form, customValues: { ...form.customValues, [f.key]: e.target.value } })}
+            className={inputClass}
+          />
+        </label>
+      ))}
       <PhotoField
         value={form.photoUrl}
         onChange={(photoUrl) => setForm({ ...form, photoUrl })}
@@ -314,6 +334,11 @@ function buildPatch(orig: Asset, f: FormState): { patch: Record<string, unknown>
     return { patch, error: "Acquisition cost must be a positive number" };
   }
   if (cost !== (orig.acquisitionCost ?? null)) patch.acquisitionCost = cost;
+
+  // The category's extra values go as one set, whenever they or the category changed.
+  const origValues = Object.fromEntries(Object.entries(orig.customValues ?? {}).map(([k, v]) => [k, String(v)]));
+  const sameValues = JSON.stringify(Object.entries(origValues).sort()) === JSON.stringify(Object.entries(f.customValues).filter(([, v]) => v !== "").sort());
+  if (!sameValues || categoryId !== orig.categoryId) patch.customValues = f.customValues;
 
   if (f.condition !== orig.condition) patch.condition = f.condition;
   if (f.isBookable !== orig.isBookable) patch.isBookable = f.isBookable;
@@ -464,6 +489,7 @@ export default function AssetsPage() {
       isBookable: a.isBookable,
       notes: a.notes ?? "",
       photoUrl: a.photoUrl ?? "",
+      customValues: Object.fromEntries(Object.entries(a.customValues ?? {}).map(([k, v]) => [k, String(v)])),
     });
     setEditing(a);
   }, []);
@@ -658,6 +684,7 @@ export default function AssetsPage() {
           isBookable: form.isBookable,
           notes: form.notes || undefined,
           photoUrl: form.photoUrl || undefined,
+          customValues: form.customValues,
         }),
       });
       const data = await res.json();

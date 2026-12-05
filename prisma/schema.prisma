@@ -187,6 +187,8 @@ model AssetCategory {
   id           Int      @id @default(autoincrement())
   name         String   @unique
   description  String?
+  /// Extra fields assets of this category carry: [{ key, label, type, required }].
+  customFields Json     @default("[]")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -207,6 +209,8 @@ model Asset {
   status          AssetStatus    @default(AVAILABLE)
   photoUrl        String?
   notes           String?
+  /// Values for the category's customFields, keyed by field key.
+  customValues    Json           @default("{}")
   /// The department that owns this asset. It stays put while the asset is lent out;
   /// who holds it right now is the active Allocation. Null = not assigned to anyone.
   departmentId    Int?

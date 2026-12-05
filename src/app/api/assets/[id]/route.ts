@@ -29,6 +29,7 @@ const assetUpdateSchema = z
     photoUrl: z.preprocess(blankToNull, photoUrlSchema.nullable()).optional(),
     notes: z.preprocess(blankToNull, z.string().nullable()).optional(),
     departmentId: z.number().int().positive().nullable().optional(),
+    customValues: z.record(z.string(), z.unknown()).optional(),
   })
   .refine((d) => Object.keys(d).length > 0, { message: "Provide at least one field to change" });
 

@@ -1,4 +1,5 @@
 import { prisma, Prisma } from "./prisma";
+import { checkCustomValues, type CustomField } from "@/utils/customFields";
 import { recordActivity, dispatchActivity, type ActivitySpec } from "./outbox";
 
 type HttpError = { status: number; body: Record<string, unknown> };
@@ -28,6 +29,8 @@ export type AssetPatch = {
   notes?: string | null;
   /** The owning department; null takes the asset out of any department. */
   departmentId?: number | null;
+  /** The category's custom field values, replaced as a whole. */
+  customValues?: Record<string, unknown>;
 };
 
 /**
@@ -66,6 +69,26 @@ export async function updateAsset(
         if (!category) throw fail(400, "validation_error", "Category not found", "categoryId");
       }
 
+      // Custom values belong to a category. Check them whenever they are sent, or
+      // the category changes (the old values were for another category's fields).
+      const { customValues: sentValues, ...rest } = patch;
+      let customValues: Record<string, string | number> | undefined;
+      const changesCategory = patch.categoryId !== undefined && patch.categoryId !== asset.categoryId;
+      if (sentValues !== undefined || changesCategory) {
+        const category = await tx.assetCategory.findUnique({ where: { id: patch.categoryId ?? asset.categoryId } });
+        const fields = (category?.customFields ?? []) as CustomField[];
+        // A field removed from the category after this asset saved a value for it: the
+        // form sends that old value back, so let it go instead of refusing the edit.
+        const stale = new Set(Object.keys((asset.customValues ?? {}) as object));
+        for (const f of fields) stale.delete(f.key);
+        const sent = sentValues && !changesCategory
+          ? Object.fromEntries(Object.entries(sentValues).filter(([k]) => !stale.has(k)))
+          : sentValues;
+        const checked = checkCustomValues(fields, sent);
+        if (!checked.ok) throw fail(400, "validation_error", checked.message, "customValues");
+        customValues = checked.values;
+      }
+
       // Only check a department that is being newly assigned, so re-saving an
       // asset whose department was deactivated later doesn't fail.
       if (patch.departmentId != null && patch.departmentId !== asset.departmentId) {
@@ -90,7 +113,7 @@ export async function updateAsset(
 
       const saved = await tx.asset.update({
         where: { id: assetId },
-        data: patch,
+        data: { ...rest, ...(customValues && { customValues }) },
         include: {
           category: { select: { name: true } },
           department: { select: { id: true, name: true } },

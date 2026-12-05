@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const category = await prisma.assetCategory.create({
-      data: { name: data.name, description: data.description },
+      data: { name: data.name, description: data.description, customFields: data.customFields ?? [] },
     });
     return NextResponse.json(category, { status: 201 });
   } catch (error) {

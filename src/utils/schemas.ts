@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { customFieldsSchema } from "@/utils/customFields";
 import { isAcceptablePhotoUrl, PHOTO_URL_MESSAGE } from "./imageUpload";
 
 /** An uploaded photo ("/api/files/...") or an http(s) link. */
@@ -56,6 +57,8 @@ export type DepartmentInput = z.infer<typeof departmentSchema>;
 export const categorySchema = z.object({
   name: z.string().min(1, "Category name required").max(100),
   description: z.string().optional(),
+  /** The extra fields assets of this category carry. Omit to leave them as they are. */
+  customFields: customFieldsSchema.optional(),
 });
 export const categoryUpdateSchema = categorySchema.partial();
 export type CategoryInput = z.infer<typeof categorySchema>;
@@ -73,6 +76,8 @@ export const assetSchema = z.object({
   notes: z.string().optional(),
   /** Owning department. Omit or null = not assigned to any department. */
   departmentId: z.number().int().positive().nullable().optional(),
+  /** Values for the category's custom fields; checked against the category in the route. */
+  customValues: z.record(z.string(), z.unknown()).optional(),
 });
 export type AssetInput = z.infer<typeof assetSchema>;
 
