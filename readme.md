@@ -434,7 +434,7 @@ Base URL: `/api` (route handlers under `src/app/api/`). Sessions use NextAuth's 
 | `POST` | `/api/account/sign-out-everywhere` | Signed in | Ends every session of the caller, this one included |
 | `POST` | `/api/employees/:id/promote` | Admin | The only place a role is assigned |
 | `POST` | `/api/employees/:id/department` | Admin | Move an employee to a department |
-| `PATCH` | `/api/employees/:id/status` | Admin | Deactivate or reactivate an account (revokes its sessions) |
+| `PATCH` | `/api/employees/:id/status` | Admin | Deactivate or reactivate an account (revokes its sessions). Deactivating is refused (`409 user_has_work`) while they hold assets or are the technician on open maintenance; their department headship is cleared |
 | `GET` | `/api/assets` | Signed in | Only the assets your role may see (see User roles); paginated; `?q=` searches tag, name, serial and location (case-insensitive), plus `categoryId`, `departmentId` and `status` filters |
 | `GET` | `/api/assets/lookup` | Signed in | `?q=` (at least 2 characters) finds any asset by tag or name, up to 20, showing only `id`, `assetTag`, `name`, `status` and `heldByMe`; optional `status` filter. For the transfer-request and maintenance forms |
 | `POST` | `/api/assets` | Admin, Asset Manager | Register an asset (optional `departmentId`, must be an active department) |
@@ -574,7 +574,7 @@ After fixing the cause, retry one with `UPDATE "ActivityLog" SET "processAttempt
 
 **Rate-limit log line.** `[rateLimit] Redis unavailable, counting in memory for 10s` appears once per start while the Redis connection is still opening, and again if Redis is lost. It is harmless: limits fall back to per-process counting.
 
-**Removing a user.** There is no delete endpoint: an Admin deactivates the account (`PATCH /api/employees/:id/status`), which blocks sign-in and revokes its sessions while keeping the audit trail intact.
+**Removing a user.** There is no delete endpoint: an Admin deactivates the account (`PATCH /api/employees/:id/status`), which blocks sign-in and revokes its sessions while keeping the audit trail intact. The Admin must first return or reassign the person's assets and open maintenance tasks; a department they head is left without a head.
 
 ## Troubleshooting
 

@@ -38,6 +38,18 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   // The event commits with the change (see services/outbox.ts).
   let eventId = 0;
   const updated = await prisma.$transaction(async (tx) => {
+    if (body.status === "INACTIVE") {
+      // Work only they can finish must be handed over first. Headship is the
+      // exception: a department can sit without a head, so it is cleared here.
+      const [assets, tasks] = await Promise.all([
+        tx.allocation.count({ where: { holderId: employeeId, status: "ACTIVE" } }),
+        tx.maintenanceRequest.count({
+          where: { technicianId: employeeId, status: { in: ["APPROVED", "IN_PROGRESS"] } },
+        }),
+      ]);
+      if (assets > 0 || tasks > 0) return { blocked: { assets, tasks } };
+      await tx.department.updateMany({ where: { headId: employeeId }, data: { headId: null } });
+    }
     const saved = await tx.user.update({
       where: { id: employeeId },
       // A deactivated account that is later reactivated must not revive its old sessions.
@@ -51,6 +63,22 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     });
     return saved;
   });
+  if ("blocked" in updated) {
+    const { assets, tasks } = updated.blocked;
+    const parts = [
+      assets > 0 && `${assets} asset${assets === 1 ? "" : "s"} still allocated to them`,
+      tasks > 0 && `${tasks} open maintenance task${tasks === 1 ? "" : "s"}`,
+    ].filter(Boolean);
+    return NextResponse.json(
+      {
+        error: "user_has_work",
+        message: `Can't deactivate this user yet: ${parts.join(" and ")}. Return or reassign them first.`,
+        assets,
+        tasks,
+      },
+      { status: 409 }
+    );
+  }
   await dispatchActivity(eventId);
 
   return NextResponse.json({ id: updated.id, status: updated.status });
