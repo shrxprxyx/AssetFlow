@@ -32,7 +32,7 @@ Built on Next.js 16, PostgreSQL and Redis. Conflicting operations (two people ta
 
 ## Features
 
-- **Asset registry:** tags, categories, owning department, serial numbers, condition, location, photos, QR labels and a scanner.
+- **Asset registry:** tags, categories, owning department, serial numbers, condition, location, a photo per asset (no other documents), QR labels and a scanner.
 - **Allocation:** hand an asset to an employee or department; exactly one active allocation per asset, enforced by the database.
 - **Transfers:** request and approval workflow; approvers and holders are notified.
 - **Resource booking:** day grid for shared resources, overlap-free by constraint, with reschedule, cancel and a reminder before the start.
@@ -97,7 +97,6 @@ SWEEP --> PGB
 | UI | Tailwind CSS v4, shadcn/ui (Base UI primitives) | Sidebar, dropdown, dialog, table, sheet, tooltip |
 | Tables | TanStack Table **v8** | Pinned to v8; v9 is a breaking API rewrite |
 | Toasts | sonner | |
-| State | Zustand | Client state beyond server data |
 | Forms | React Hook Form + Zod resolver | Inline field-level errors |
 | Charts | Recharts | Utilisation, maintenance frequency, heatmap |
 | ORM | Prisma 6 | Schema and migrations; raw-SQL migrations for the partial index and exclusion constraint |
@@ -463,7 +462,7 @@ Base URL: `/api` (route handlers under `src/app/api/`). Sessions use NextAuth's 
 | `POST` | `/api/assets/:id/status` | Admin, Asset Manager | Reserve, release, lost, found, retire, dispose |
 | `GET` | `/api/assets/:id/history` | Signed in (assets you may see) | Status history |
 | `GET` | `/api/assets/:id/records` | Signed in (assets you may see) | Allocation history and maintenance history of the asset, newest first (the **History** button in the asset directory) |
-| `GET` | `/api/activity` | Signed in | Paginated audit log; `?category=ALERTS\|APPROVALS\|BOOKINGS` |
+| `GET` | `/api/activity` | Signed in | Paginated audit log; `?category=ALERTS\|APPROVALS\|BOOKINGS`. Admin and Asset Manager see every entry; everyone else sees only their own actions |
 | `POST` | `/api/allocations` | Admin, Asset Manager, Dept Head | `409 asset_already_allocated` if held; department heads only within their department |
 | `POST` | `/api/allocations/:id/return` | Holder, Dept Head / Admin, Asset Manager | A manager completes the return (condition and notes recorded, asset back to `AVAILABLE`, also approving a pending request). A holder or Department Head files a return **request** instead (`202`; the allocation stays `ACTIVE`); a second request while one waits is `409` |
 | `DELETE` | `/api/allocations/:id/return` | Admin, Asset Manager | Declines a pending return request; the holder keeps the asset |
@@ -679,7 +678,7 @@ assetflow/
 ├── load-test/                     # k6 scripts, integrity check, profiling tool, recorded results
 ├── docker-compose.yml             # postgres, pgbouncer, redis
 ├── .env.example
-└── README.md
+└── readme.md
 ```
 
 ## Contributing
