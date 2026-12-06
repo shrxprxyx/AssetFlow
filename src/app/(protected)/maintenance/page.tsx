@@ -39,7 +39,7 @@ const PRIORITY_STYLES: Record<string, string> = {
   CRITICAL: "bg-destructive/15 text-destructive",
 };
 
-type Stage = "PENDING" | "APPROVED" | "TECHNICIAN_ASSIGNED" | "IN_PROGRESS" | "RESOLVED";
+type Stage = "PENDING" | "APPROVED" | "TECHNICIAN_ASSIGNED" | "IN_PROGRESS" | "RESOLVED" | "REJECTED";
 
 const COLUMNS: { stage: Stage; title: string }[] = [
   { stage: "PENDING", title: "Pending" },
@@ -47,9 +47,10 @@ const COLUMNS: { stage: Stage; title: string }[] = [
   { stage: "TECHNICIAN_ASSIGNED", title: "Technician Assigned" },
   { stage: "IN_PROGRESS", title: "In Progress" },
   { stage: "RESOLVED", title: "Resolved" },
+  { stage: "REJECTED", title: "Rejected" },
 ];
 
-function stageOf(r: MaintenanceRequest): Stage | "REJECTED" {
+function stageOf(r: MaintenanceRequest): Stage {
   if (r.status === "PENDING") return "PENDING";
   if (r.status === "REJECTED") return "REJECTED";
   if (r.status === "APPROVED") return r.technicianId ? "TECHNICIAN_ASSIGNED" : "APPROVED";
@@ -214,7 +215,7 @@ export default function MaintenancePage() {
       {loading ? (
         <p className="text-muted-foreground text-sm">Loading requests…</p>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-4">
           {COLUMNS.map((col) => {
             const cardsInColumn = requests.filter((r) => stageOf(r) === col.stage);
             return (
