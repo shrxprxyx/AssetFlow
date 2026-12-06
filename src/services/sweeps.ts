@@ -2,6 +2,7 @@ import { prisma } from "./prisma";
 import { recordActivity, dispatchActivity } from "./outbox";
 
 const REMINDER_MINUTES = 15;
+export const OVERDUE_BATCH = 200;
 
 /**
  * Finds allocations whose return date has passed and tells people, once each.
@@ -15,51 +16,60 @@ const REMINDER_MINUTES = 15;
  * someone else while it's still out.
  */
 export async function runOverdueSweep(now: Date = new Date()) {
-  const overdue = await prisma.allocation.findMany({
+  const overdue = await prisma.allocation.count({
     where: { status: "ACTIVE", expectedReturnDate: { lt: now } },
-    select: { id: true },
   });
-  if (overdue.length === 0) return { overdue: 0, flagged: 0 };
-
-  const already = await prisma.activityLog.findMany({
-    where: {
-      action: "allocation_overdue",
-      resourceType: "Allocation",
-      resourceId: { in: overdue.map((a: { id: number }) => a.id) },
-    },
-    select: { resourceId: true },
-  });
-  const done = new Set(already.map((a: { resourceId: number | null }) => a.resourceId));
+  if (overdue === 0) return { overdue: 0, flagged: 0 };
 
   let flagged = 0;
-  for (const allocation of overdue) {
-    if (done.has(allocation.id)) continue;
+  // Only allocations not yet flagged are fetched, a batch at a time, so a sweep
+  // never loads the whole overdue list and the work stays small once everything
+  // overdue has been reported.
+  for (;;) {
+    const batch = await prisma.$queryRaw<{ id: number }[]>`
+      SELECT a."id" FROM "Allocation" a
+      WHERE a."status"::text = 'ACTIVE' AND a."expectedReturnDate" < ${now}
+        AND NOT EXISTS (
+          SELECT 1 FROM "ActivityLog" l
+          WHERE l."action" = 'allocation_overdue' AND l."resourceType" = 'Allocation' AND l."resourceId" = a."id"
+        )
+      ORDER BY a."id"
+      LIMIT ${OVERDUE_BATCH}
+    `;
+    if (batch.length === 0) break;
 
-    // Lock the allocation, then check again: two sweeps running at once (or one
-    // that started before the asset came back) can't both record it.
-    const eventId = await prisma.$transaction(async (tx) => {
-      const locked = await tx.$queryRaw<{ id: number }[]>`
-        SELECT id FROM "Allocation"
-        WHERE id = ${allocation.id} AND "status"::text = 'ACTIVE' AND "expectedReturnDate" < ${now}
-        FOR UPDATE
-      `;
-      if (locked.length === 0) return null;
-      const exists = await tx.activityLog.findFirst({
-        where: { action: "allocation_overdue", resourceType: "Allocation", resourceId: allocation.id },
-        select: { id: true },
+    let flaggedInBatch = 0;
+    for (const allocation of batch) {
+      // Lock the allocation, then check again: two sweeps running at once (or one
+      // that started before the asset came back) can't both record it.
+      const eventId = await prisma.$transaction(async (tx) => {
+        const locked = await tx.$queryRaw<{ id: number }[]>`
+          SELECT id FROM "Allocation"
+          WHERE id = ${allocation.id} AND "status"::text = 'ACTIVE' AND "expectedReturnDate" < ${now}
+          FOR UPDATE
+        `;
+        if (locked.length === 0) return null;
+        const exists = await tx.activityLog.findFirst({
+          where: { action: "allocation_overdue", resourceType: "Allocation", resourceId: allocation.id },
+          select: { id: true },
+        });
+        if (exists) return null;
+        return recordActivity(tx, "allocation_overdue", {
+          actorId: null,
+          resourceType: "Allocation",
+          resourceId: allocation.id,
+        });
       });
-      if (exists) return null;
-      return recordActivity(tx, "allocation_overdue", {
-        actorId: null,
-        resourceType: "Allocation",
-        resourceId: allocation.id,
-      });
-    });
-    if (eventId === null) continue;
-    await dispatchActivity(eventId);
-    flagged++;
+      if (eventId === null) continue;
+      await dispatchActivity(eventId);
+      flaggedInBatch++;
+    }
+    flagged += flaggedInBatch;
+    // Every row we flag drops out of the next query, so a batch that flagged
+    // nothing (all lost to a race) means the rest waits for the next sweep.
+    if (flaggedInBatch === 0 || batch.length < OVERDUE_BATCH) break;
   }
-  return { overdue: overdue.length, flagged };
+  return { overdue, flagged };
 }
 
 /**

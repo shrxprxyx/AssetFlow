@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { runOverdueSweep, runBookingTick } from "@/services/sweeps";
+import { runOverdueSweep, runBookingTick, OVERDUE_BATCH } from "@/services/sweeps";
 import { cancelBookingAs } from "@/services/bookings";
 import { changeAssetStatus } from "@/services/assetLifecycle";
 import { prisma } from "@/services/prisma";
@@ -57,6 +57,18 @@ describe("overdue sweep", () => {
     expect(third.flagged).toBe(0);
     expect(await prisma.notification.count({ where: { type: "allocation_overdue" } })).toBe(2);
   });
+
+  it("flags every overdue allocation even when there are more than one batch", async () => {
+    const total = OVERDUE_BATCH + 5;
+    for (let i = 0; i < total; i++) await allocate({});
+
+    const first = await runOverdueSweep(now);
+    expect(first).toEqual({ overdue: total, flagged: total });
+    expect(await prisma.activityLog.count({ where: { action: "allocation_overdue" } })).toBe(total);
+
+    // already flagged: the next sweep finds nothing new
+    expect(await runOverdueSweep(new Date(now.getTime() + 5 * MIN))).toEqual({ overdue: total, flagged: 0 });
+  }, 60_000);
 
   it("ignores allocations that are not due yet, have no due date, or were returned", async () => {
     await allocate({ due: new Date(now.getTime() + DAY) });
