@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/utils/utils";
 import { ErrorState } from "@/components/error-state";
 import { fetchJson } from "@/utils/fetchJson";
+import { toCsvValue } from "@/utils/csv";
 import { BookingHeatmap } from "@/components/booking-heatmap";
 import {
   BarChart,
@@ -78,11 +79,6 @@ function KpiCard({
 
 function SkeletonBlock({ className }: { className?: string }) {
   return <div className={cn("animate-pulse rounded-lg bg-muted", className)} />;
-}
-
-function toCsvValue(value: string | number) {
-  const s = String(value);
-  return s.includes(",") ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 function exportReportCsv(data: ReportsData) {
