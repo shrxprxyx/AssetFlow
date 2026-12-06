@@ -34,14 +34,14 @@ export function Topbar() {
 
   return (
     <header className="flex items-center justify-between border-b px-4 py-3 gap-4">
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
         <SidebarTrigger />
-        <div className="relative w-64">
+        <div className="relative w-full min-w-0 max-w-64">
           <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input placeholder="Search assets, users..." className="pl-8" />
         </div>
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex shrink-0 items-center gap-3">
         {everywhereFailed && (
           <span role="alert" className="text-xs text-destructive">
             Couldn&apos;t sign out of all devices. Try again.

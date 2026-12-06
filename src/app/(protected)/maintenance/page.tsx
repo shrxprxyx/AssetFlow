@@ -166,7 +166,7 @@ export default function MaintenancePage() {
       <Card>
         <CardContent className="pt-6">
           <h2 className="text-sm font-semibold text-foreground mb-3">Raise a request</h2>
-          <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 sm:gap-3">
             <SearchSelect<AssetOption>
               endpoint="/api/assets/lookup"
               value={asset}

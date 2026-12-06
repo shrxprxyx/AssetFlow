@@ -52,7 +52,7 @@ export default function ProtectedLayout({ children }: LayoutProps) {
   return (
     <SidebarProvider>
       <AppSidebar userRole={userRole} />
-      <SidebarInset>
+      <SidebarInset className="min-w-0">
         <Topbar />
         <main className="p-4 md:p-8 bg-background min-h-screen">
           {children}

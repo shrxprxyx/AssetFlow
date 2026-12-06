@@ -798,7 +798,7 @@ export default function AssetsPage() {
       {/* Search & filter */}
       <Card>
         <CardContent className="pt-6 space-y-3">
-          <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 sm:gap-3">
             <input
               type="text"
               placeholder="Search by tag, name, serial, location..."
