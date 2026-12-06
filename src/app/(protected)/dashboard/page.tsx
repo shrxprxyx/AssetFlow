@@ -38,7 +38,7 @@ export default function DashboardPage() {
     { label: "Maintenance Today", value: data.maintenanceToday },
     { label: "Active Bookings", value: data.activeBookings },
     { label: "Pending Transfers", value: data.pendingTransfers },
-    { label: "Upcoming Returns", value: data.upcomingReturns },
+    { label: "Returns Due in 7 Days", value: data.upcomingReturns },
   ];
 
   return (

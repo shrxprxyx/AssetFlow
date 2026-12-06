@@ -490,6 +490,8 @@ Base URL: `/api` (route handlers under `src/app/api/`). Sessions use NextAuth's 
 | `GET` | `/api/reports`, `/api/dashboard` | Admin, Asset Manager / signed in | Utilisation, maintenance frequency, KPIs |
 | `GET` | `/api/reports/heatmap?days=7\|30\|90&tz=` | Admin, Asset Manager | Booking utilisation by weekday and hour (cancelled bookings excluded) |
 
+The dashboard's **Maintenance Today** counts requests that are approved or in progress, plus any raised or resolved since midnight (server time). **Returns Due in 7 Days** counts active allocations whose expected return date falls in the next seven days; later ones are not counted, and overdue ones are shown separately.
+
 ## Data model
 
 | Entity | Key fields | Constraint / index |
