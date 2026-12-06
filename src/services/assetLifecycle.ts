@@ -139,17 +139,19 @@ export async function updateAsset(
    can't be set by hand. Only these moves are allowed:
 
      AVAILABLE / RESERVED / ALLOCATED / UNDER_MAINTENANCE -> LOST
+     AVAILABLE -> RESERVED  (set aside: not allocatable or bookable)
+     RESERVED  -> AVAILABLE (released)
      AVAILABLE -> RETIRED
      LOST      -> AVAILABLE   (found again)
      LOST      -> RETIRED     (given up on; then it can be disposed)
      RETIRED   -> DISPOSED
 ===================================================== */
 
-export type LifecycleTarget = "AVAILABLE" | "LOST" | "RETIRED" | "DISPOSED";
+export type LifecycleTarget = "AVAILABLE" | "RESERVED" | "LOST" | "RETIRED" | "DISPOSED";
 
 const ALLOWED_MOVES: Record<string, string[]> = {
-  AVAILABLE: ["LOST", "RETIRED"],
-  RESERVED: ["LOST"],
+  AVAILABLE: ["RESERVED", "LOST", "RETIRED"],
+  RESERVED: ["AVAILABLE", "LOST"],
   ALLOCATED: ["LOST"],
   UNDER_MAINTENANCE: ["LOST"],
   LOST: ["AVAILABLE", "RETIRED"],
@@ -162,6 +164,7 @@ const DEFAULT_REASON: Record<LifecycleTarget, string> = {
   RETIRED: "Retired from service",
   DISPOSED: "Disposed",
   AVAILABLE: "Found and returned to service",
+  RESERVED: "Set aside",
 };
 
 export type StatusOutcome = {

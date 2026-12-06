@@ -114,15 +114,15 @@ const STATUS_OPTIONS = [
 
 // ── Lifecycle actions (mirror the server's allowed moves) ──
 
-type Target = "LOST" | "RETIRED" | "DISPOSED" | "AVAILABLE";
+type Target = "LOST" | "RETIRED" | "DISPOSED" | "AVAILABLE" | "RESERVED";
 type LifecycleAction = { target: Target; label: string; danger?: boolean };
 
 const MARK_LOST: LifecycleAction = { target: "LOST", label: "Mark lost", danger: true };
 
 const LIFECYCLE_ACTIONS: Record<AssetStatus, LifecycleAction[]> = {
-  AVAILABLE: [{ target: "RETIRED", label: "Retire" }, MARK_LOST],
+  AVAILABLE: [{ target: "RESERVED", label: "Reserve" }, { target: "RETIRED", label: "Retire" }, MARK_LOST],
   ALLOCATED: [MARK_LOST],
-  RESERVED: [MARK_LOST],
+  RESERVED: [{ target: "AVAILABLE", label: "Release" }, MARK_LOST],
   UNDER_MAINTENANCE: [MARK_LOST],
   LOST: [{ target: "AVAILABLE", label: "Mark found" }, { target: "RETIRED", label: "Retire" }],
   RETIRED: [{ target: "DISPOSED", label: "Dispose", danger: true }],
@@ -134,6 +134,7 @@ const CONFIRM_COPY: Record<Target, string> = {
   RETIRED: "It will no longer be allocatable or bookable, and upcoming bookings will be cancelled.",
   DISPOSED: "This is final — a disposed asset can't be changed or edited again.",
   AVAILABLE: "It will go back into service.",
+  RESERVED: "It will be set aside: it can't be allocated or booked until it is released.",
 };
 
 const TARGET_VERB: Record<Target, string> = {
@@ -141,6 +142,7 @@ const TARGET_VERB: Record<Target, string> = {
   RETIRED: "Retire",
   DISPOSED: "Dispose of",
   AVAILABLE: "Mark as found:",
+  RESERVED: "Reserve",
 };
 
 function Pill({ className, children }: { className?: string; children: React.ReactNode }) {
@@ -910,17 +912,21 @@ export default function AssetsPage() {
             <div
               className={cn(
                 "rounded-lg border p-4 space-y-3",
-                pending.target === "AVAILABLE" || pending.target === "RETIRED"
+                pending.target !== "LOST" && pending.target !== "DISPOSED"
                   ? "border-border"
                   : "border-destructive/40 bg-destructive/5"
               )}
             >
               <div>
                 <p className="text-sm font-medium text-foreground">
-                  {TARGET_VERB[pending.target]}{" "}
+                  {pending.target === "AVAILABLE" && pending.asset.status === "RESERVED" ? "Release" : TARGET_VERB[pending.target]}{" "}
                   <span className="font-mono">{pending.asset.assetTag}</span> — {pending.asset.name}?
                 </p>
-                <p className="text-sm text-muted-foreground">{CONFIRM_COPY[pending.target]}</p>
+                <p className="text-sm text-muted-foreground">
+                  {pending.target === "AVAILABLE" && pending.asset.status === "RESERVED"
+                    ? "It will be available to allocate and book again."
+                    : CONFIRM_COPY[pending.target]}
+                </p>
               </div>
               <input
                 placeholder="Reason (optional)"
@@ -931,7 +937,7 @@ export default function AssetsPage() {
               />
               <div className="flex gap-2">
                 <Button
-                  variant={pending.target === "AVAILABLE" || pending.target === "RETIRED" ? "default" : "destructive"}
+                  variant={pending.target !== "LOST" && pending.target !== "DISPOSED" ? "default" : "destructive"}
                   onClick={confirmStatusChange}
                   disabled={acting}
                   className="cursor-pointer"

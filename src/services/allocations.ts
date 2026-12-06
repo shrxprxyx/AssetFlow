@@ -86,7 +86,7 @@ interface AllocationResult {
 ===================================================== */
 
 // Asset states in which handing the asset to someone makes no sense.
-const NON_ALLOCATABLE_STATUSES = ["UNDER_MAINTENANCE", "LOST", "RETIRED", "DISPOSED"];
+const NON_ALLOCATABLE_STATUSES = ["RESERVED", "UNDER_MAINTENANCE", "LOST", "RETIRED", "DISPOSED"];
 
 /**
  * Row-level lock on the asset. Every allocate / transfer / return for the same

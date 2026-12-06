@@ -345,6 +345,9 @@ Available --> UnderMaintenance: maintenance approved
 Allocated --> UnderMaintenance: maintenance approved
 UnderMaintenance --> Available: resolved
 UnderMaintenance --> Allocated: resolved (still held)
+Available --> Reserved: reserve
+Reserved --> Available: release
+Reserved --> Lost
 Available --> Retired
 Retired --> Disposed
 Available --> Lost
@@ -355,7 +358,7 @@ Lost --> Retired: given up on
 Disposed --> [*]
 ```
 
-Allocated and Under Maintenance are managed by the allocation and maintenance workflows and cannot be set by hand; Lost, Found, Retired and Disposed are set through `POST /api/assets/:id/status`. Marking an allocated asset lost closes its allocation; losing or retiring a bookable asset, or approving a maintenance request that sends it for repair, cancels its upcoming bookings and notifies the bookers. A disposed asset is final. Every transition is written to `AssetHistory`.
+Allocated and Under Maintenance are managed by the allocation and maintenance workflows and cannot be set by hand; Reserved (set aside, so it can't be allocated or booked until released), Lost, Found, Retired and Disposed are set through `POST /api/assets/:id/status`. Marking an allocated asset lost closes its allocation; losing or retiring a bookable asset, or approving a maintenance request that sends it for repair, cancels its upcoming bookings and notifies the bookers. A disposed asset is final. Every transition is written to `AssetHistory`.
 
 ### Audit cycles
 
@@ -457,7 +460,7 @@ Base URL: `/api` (route handlers under `src/app/api/`). Sessions use NextAuth's 
 | `GET` | `/api/assets/lookup` | Signed in | `?q=` (at least 2 characters) finds any asset by tag or name, up to 20, showing only `id`, `assetTag`, `name`, `status` and `heldByMe`; optional `status` filter. For the transfer-request and maintenance forms |
 | `POST` | `/api/assets` | Admin, Asset Manager | Register an asset (optional `departmentId`, must be an active department) |
 | `GET` / `PATCH` | `/api/assets/:id` | Signed in (assets you may see) / Admin, Asset Manager | Read / edit details (`departmentId` can be set, changed or cleared with `null`) |
-| `POST` | `/api/assets/:id/status` | Admin, Asset Manager | Lost, found, retire, dispose |
+| `POST` | `/api/assets/:id/status` | Admin, Asset Manager | Reserve, release, lost, found, retire, dispose |
 | `GET` | `/api/assets/:id/history` | Signed in (assets you may see) | Status history |
 | `GET` | `/api/assets/:id/records` | Signed in (assets you may see) | Allocation history and maintenance history of the asset, newest first (the **History** button in the asset directory) |
 | `GET` | `/api/activity` | Signed in | Paginated audit log; `?category=ALERTS\|APPROVALS\|BOOKINGS` |

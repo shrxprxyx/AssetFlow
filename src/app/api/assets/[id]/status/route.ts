@@ -7,11 +7,11 @@ import { changeAssetStatus } from "@/services/assetLifecycle";
 const statusSchema = z.object({
   // ALLOCATED and UNDER_MAINTENANCE are managed by the allocation and
   // maintenance workflows, so they can't be chosen here.
-  status: z.enum(["AVAILABLE", "LOST", "RETIRED", "DISPOSED"]),
+  status: z.enum(["AVAILABLE", "RESERVED", "LOST", "RETIRED", "DISPOSED"]),
   reason: z.string().max(500).optional(),
 });
 
-// POST /api/assets/:id/status  { status: "LOST" | "RETIRED" | "DISPOSED" | "AVAILABLE", reason? }
+// POST /api/assets/:id/status  { status: "AVAILABLE" | "RESERVED" | "LOST" | "RETIRED" | "DISPOSED", reason? }
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = await requireWriteAuth("ADMIN", "ASSET_MANAGER");
   if (!guard.ok) return guard.response;

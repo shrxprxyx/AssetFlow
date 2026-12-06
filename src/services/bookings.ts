@@ -6,7 +6,7 @@ import { recordFor, dispatchActivity, type ActivityFor } from "./outbox";
 const MAX_BOOKING_HOURS = 12;
 const PAST_GRACE_MS = 60_000; // tolerate a minute of clock drift between browser and server
 // A resource in one of these states can't be booked.
-const UNAVAILABLE_STATUSES: string[] = ["UNDER_MAINTENANCE", "LOST", "RETIRED", "DISPOSED"];
+const UNAVAILABLE_STATUSES: string[] = ["RESERVED", "UNDER_MAINTENANCE", "LOST", "RETIRED", "DISPOSED"];
 
 /** Bookings that overlap the time window [from, to). One that ends exactly at `from` is not in it. */
 export async function getBookingsForResource(resourceId: number, from: Date, to: Date) {

@@ -190,6 +190,22 @@ describe("asset lifecycle", () => {
     expect((await setTo(available.id, "DISPOSED")).body.error).toBe("invalid_transition");
   });
 
+  it("reserves an available asset, blocks allocating it, and releases it", async () => {
+    const holder = await createUser();
+    const asset = await createAsset();
+    expect((await setTo(asset.id, "RESERVED", "Held for the new hire")).body.asset.status).toBe("RESERVED");
+
+    const blocked = await call(allocate, "POST", "/api/allocations", { assetId: asset.id, holderId: holder.id });
+    expect(blocked.status).toBe(400);
+
+    expect((await setTo(asset.id, "AVAILABLE")).body.asset.status).toBe("AVAILABLE");
+    const ok = await call(allocate, "POST", "/api/allocations", { assetId: asset.id, holderId: holder.id });
+    expect(ok.status).toBe(201);
+
+    // an allocated asset can't be reserved
+    expect((await setTo(asset.id, "RESERVED")).body.error).toBe("invalid_transition");
+  });
+
   it("only accepts the four lifecycle targets", async () => {
     const asset = await createAsset();
     expect((await setTo(asset.id, "ALLOCATED")).status).toBe(400);
