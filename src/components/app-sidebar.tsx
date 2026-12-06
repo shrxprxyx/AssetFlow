@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { PAGE_ROLES } from "@/utils/pageAccess";
 import {
   BarChart3, Settings, Package, ArrowRightLeft, Calendar,
   Wrench, CheckSquare, FileText, Clock,
@@ -23,7 +24,6 @@ type NavItem = {
 
 type NavGroup = { label: string; items: NavItem[] };
 
-const MANAGERS = ["ADMIN", "ASSET_MANAGER", "DEPARTMENT_HEAD"];
 
 const NAV_GROUPS: NavGroup[] = [
   {
@@ -42,15 +42,15 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Operations",
     items: [
       { label: "Resource Booking", href: "/bookings", icon: Calendar },
-      { label: "Audit Cycles", href: "/audits", icon: CheckSquare, roles: MANAGERS },
-      { label: "Reports", href: "/reports", icon: FileText, roles: ["ADMIN", "ASSET_MANAGER"] },
+      { label: "Audit Cycles", href: "/audits", icon: CheckSquare, roles: PAGE_ROLES["/audits"] },
+      { label: "Reports", href: "/reports", icon: FileText, roles: PAGE_ROLES["/reports"] },
       { label: "Activity & Notifications", href: "/activity", icon: Clock },
     ],
   },
   {
     label: "Admin",
     items: [
-      { label: "Organization Setup", href: "/org-setup", icon: Settings, roles: ["ADMIN"] },
+      { label: "Organization Setup", href: "/org-setup", icon: Settings, roles: PAGE_ROLES["/org-setup"] },
     ],
   },
 ];
