@@ -7,6 +7,8 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { SearchSelect } from "@/components/search-select";
 import { cn } from "@/utils/utils";
+import { ErrorState } from "@/components/error-state";
+import { fetchJson } from "@/utils/fetchJson";
 import { ArrowLeft, CheckCircle2, HelpCircle, AlertTriangle, XCircle, Lock, UserPlus, X } from "lucide-react";
 
 type FindingStatus = "VERIFIED" | "MISSING" | "DAMAGED";
@@ -69,6 +71,8 @@ export default function AuditCycleDetailPage() {
   const [savingAssetId, setSavingAssetId] = useState<number | null>(null);
   const [closing, setClosing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The screen could not be loaded at all (distinct from a failed action, which uses `error`).
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [closeResult, setCloseResult] = useState<{ discrepancyCount: number } | null>(null);
   const [auditors, setAuditors] = useState<Auditor[]>([]);
   const [permissions, setPermissions] = useState<Permissions>({ canRecord: false, canResolve: false, canManageAuditors: false });
@@ -78,9 +82,15 @@ export default function AuditCycleDetailPage() {
 
   function refetch() {
     setLoading(true);
+    setLoadError(null);
     Promise.all([
-      fetch(`/api/audit-cycles/${params.id}`).then((r) => r.json()),
-      fetch(`/api/audit-cycles/${params.id}/discrepancies`).then((r) => r.json()),
+      fetchJson<{
+        cycle?: CycleDetail;
+        checklist?: ChecklistRow[];
+        auditors?: Auditor[];
+        permissions?: Permissions;
+      }>(`/api/audit-cycles/${params.id}`),
+      fetchJson<{ data?: Discrepancy[] }>(`/api/audit-cycles/${params.id}/discrepancies`),
     ])
       .then(([d, report]) => {
         setCycle(d.cycle ?? null);
@@ -89,6 +99,7 @@ export default function AuditCycleDetailPage() {
         if (d.permissions) setPermissions(d.permissions);
         setReport(report.data ?? []);
       })
+      .catch((e: Error) => setLoadError(e.message))
       .finally(() => setLoading(false));
   }
 
@@ -179,6 +190,10 @@ export default function AuditCycleDetailPage() {
 
   if (loading) {
     return <p className="text-sm text-muted-foreground">Loading audit cycle…</p>;
+  }
+
+  if (loadError) {
+    return <ErrorState message={loadError} onRetry={refetch} />;
   }
 
   if (!cycle) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Card,
   CardHeader,
@@ -10,6 +10,8 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/utils/utils";
+import { ErrorState } from "@/components/error-state";
+import { fetchJson } from "@/utils/fetchJson";
 import { BookingHeatmap } from "@/components/booking-heatmap";
 import {
   BarChart,
@@ -134,12 +136,12 @@ export default function ReportsPage() {
   const [data, setData] = useState<ReportsData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch("/api/reports")
-      .then((r) => r.json())
-      .then(setData)
-      .catch(() => setError("Couldn't load reports"));
+  const load = useCallback(() => {
+    setError(null);
+    fetchJson<ReportsData>("/api/reports").then(setData, (e: Error) => setError(e.message));
   }, []);
+
+  useEffect(load, [load]);
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -161,11 +163,7 @@ export default function ReportsPage() {
         </Button>
       </div>
 
-      {error && (
-        <div className="rounded-lg border border-dashed border-destructive/60 bg-destructive/10 p-3 text-sm text-destructive">
-          {error}
-        </div>
-      )}
+      {error && <ErrorState message={error} onRetry={load} />}
 
       {!data && !error && (
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { LoadingState } from "@/components/ui";
+import { ErrorState } from "@/components/error-state";
+import { fetchJson } from "@/utils/fetchJson";
 
 type DashboardData = {
   available: number;
@@ -18,13 +20,16 @@ type DashboardData = {
 
 export default function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch("/api/dashboard")
-      .then((res) => res.json())
-      .then(setData);
+  const load = useCallback(() => {
+    setError(null);
+    fetchJson<DashboardData>("/api/dashboard").then(setData, (e: Error) => setError(e.message));
   }, []);
 
+  useEffect(load, [load]);
+
+  if (error) return <ErrorState message={error} onRetry={load} />;
   if (!data) return <LoadingState message="Loading dashboard..." />;
 
   const cards = [
