@@ -376,7 +376,7 @@ The bell opens one `EventSource` to `GET /api/notifications/stream`. Whenever no
 
 ### Category custom fields
 
-A category can list extra fields for its assets (Screen 3, Tab B of the problem statement), for example "Warranty (months)" on Electronics. Each field has a name, a type (text, number or date) and a required flag, and keeps a stable `key` so renaming it never loses saved values. Admins set them in Organization Setup, when creating a category or with **Edit fields** (the API also accepts Asset Managers); the asset form then shows those fields for the chosen category.
+A category can list extra fields for its assets (Screen 3, Tab B of the problem statement), for example "Warranty (months)" on Electronics. Each field has a name, a type (text, number or date) and a required flag, and keeps a stable `key` so renaming it never loses saved values. Admins set them in Organization Setup, when creating a category or with **Edit fields**; the asset form then shows those fields for the chosen category.
 
 - **Checked on the server.** `POST /api/assets` and `PATCH /api/assets/:id` check `customValues` against the category: unknown fields, wrong types, impossible dates and missing required fields are refused with `400`. Changing an asset's category needs values for the new category's fields.
 - **Editing a category's fields does not rewrite existing assets.** A new required field applies the next time an asset is created or its category or values are saved; a field removed from the category keeps no visible value, and the old value is dropped the next time the asset's values are saved.
@@ -449,7 +449,7 @@ Base URL: `/api` (route handlers under `src/app/api/`). Sessions use NextAuth's 
 | `GET` | `/api/employees` | Admin, Asset Manager, Dept Head | Employee directory, paginated; a Department Head sees only their own department |
 | `GET` | `/api/me` | Signed in | The caller's current role and status from the database (401 when the account is inactive) |
 | `GET` / `POST` / `PUT` / `DELETE` | `/api/departments` | Signed in (read) / Admin (write) | List departments; create, edit and deactivate with optional head and parent |
-| `GET` / `POST` / `PUT` / `DELETE` | `/api/asset-categories` | Signed in (read) / Admin, Asset Manager (write) | Categories with their custom field definitions; a category in use cannot be deleted |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/asset-categories` | Signed in (read) / Admin (write) | Categories with their custom field definitions; a category in use cannot be deleted |
 | `GET` | `/api/resources` | Signed in | Bookable assets for the booking screen; ones that can't be booked right now are left out |
 | `GET` | `/api/assets` | Signed in | Only the assets your role may see (see User roles); paginated; `?q=` searches tag, name, serial and location (case-insensitive), plus `categoryId`, `departmentId` and `status` filters |
 | `GET` | `/api/assets/lookup` | Signed in | `?q=` (at least 2 characters) finds any asset by tag or name, up to 20, showing only `id`, `assetTag`, `name`, `status` and `heldByMe`; optional `status` filter. For the transfer-request and maintenance forms |

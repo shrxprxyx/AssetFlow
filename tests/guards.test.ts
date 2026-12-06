@@ -32,13 +32,13 @@ describe("role guards", () => {
     expect((await call(listEmployees, "GET", "/api/employees")).status).toBe(403);
   });
 
-  it("an Asset Manager can create assets and categories but not departments", async () => {
+  it("an Asset Manager can create assets but not categories or departments (Organization Setup is Admin only)", async () => {
     const cat = await makeCategory();
     const manager = await createUser({ role: "ASSET_MANAGER" });
     signInAs(manager);
 
     expect((await newAsset(cat.id)).status).toBe(201);
-    expect((await call(createCategory, "POST", "/api/asset-categories", { name: "Shiny" })).status).toBe(201);
+    expect((await call(createCategory, "POST", "/api/asset-categories", { name: "Shiny" })).status).toBe(403);
     expect((await call(createDepartment, "POST", "/api/departments", { name: "X" })).status).toBe(403);
   });
 
@@ -49,6 +49,7 @@ describe("role guards", () => {
 
     expect((await newAsset(cat.id)).status).toBe(201);
     expect((await call(createDepartment, "POST", "/api/departments", { name: "Ops" })).status).toBe(201);
+    expect((await call(createCategory, "POST", "/api/asset-categories", { name: "Shiny" })).status).toBe(201);
   });
 
   it("a deactivated user is rejected even though their session is still valid", async () => {

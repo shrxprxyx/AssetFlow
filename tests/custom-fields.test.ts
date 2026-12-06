@@ -47,7 +47,7 @@ describe("category custom fields through the API", () => {
 
   beforeEach(async () => {
     await resetDb();
-    manager = await createUser({ role: "ASSET_MANAGER" });
+    manager = await createUser({ role: "ADMIN" });
     signInAs(manager);
     const res = await call(createCategory, "POST", "/api/asset-categories", {
       name: "Electronics",
@@ -118,7 +118,7 @@ describe("category custom fields through the API", () => {
 describe("a field removed from its category", () => {
   it("does not block editing an asset that still holds a value for it", async () => {
     await resetDb();
-    signInAs(await createUser({ role: "ASSET_MANAGER" }));
+    signInAs(await createUser({ role: "ADMIN" }));
     const cat = (await call(createCategory, "POST", "/api/asset-categories", { name: "E", customFields: [warranty, model] })).body.id;
     const id = (await call(createAsset, "POST", "/api/assets", { name: "L", categoryId: cat, customValues: { warranty_months: 12, model: "A" } })).body.id;
     await call(updateCategory, "PUT", "/api/asset-categories", { id: cat, customFields: [warranty] });

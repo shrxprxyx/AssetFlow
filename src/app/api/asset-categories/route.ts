@@ -11,7 +11,7 @@ const isDuplicate = (e: unknown) =>
   e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
 
 export async function POST(req: NextRequest) {
-  const guard = await requireWriteAuth('ADMIN', 'ASSET_MANAGER');
+  const guard = await requireWriteAuth('ADMIN');
   if (!guard.ok) return guard.response;
 
   const json = await readJson(req);
@@ -51,7 +51,7 @@ export async function GET() {
 }
 
 export async function PUT(req: NextRequest) {
-  const guard = await requireWriteAuth('ADMIN', 'ASSET_MANAGER');
+  const guard = await requireWriteAuth('ADMIN');
   if (!guard.ok) return guard.response;
 
   const json = await readJson(req);
@@ -84,7 +84,7 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const guard = await requireWriteAuth('ADMIN', 'ASSET_MANAGER');
+  const guard = await requireWriteAuth('ADMIN');
   if (!guard.ok) return guard.response;
 
   const json = await readJson(req);
