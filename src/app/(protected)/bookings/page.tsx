@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/utils/utils";
+import { firstHourOf, overlapsHour, staysWithinDay, visibleHours } from "@/utils/bookingGrid";
 
 type Resource = { id: number; assetTag: string; name: string; location: string | null };
 type Booking = {
@@ -14,8 +15,6 @@ type Booking = {
   purpose: string | null;
   booker: { firstName: string; lastName: string };
 };
-
-const HOURS = Array.from({ length: 9 }, (_, i) => 9 + i); // 9:00 .. 17:00
 
 // Local calendar date (toISOString() would give the UTC date, which is
 // yesterday/tomorrow for part of the day in timezones like IST).
@@ -70,27 +69,19 @@ export default function BookingPage() {
 
   useEffect(refetch, [resourceId, date]);
 
-  function bookingForHour(hour: number) {
-    return bookings.find((b) => {
-      const s = new Date(b.startTime).getHours();
-      const e = new Date(b.endTime).getHours();
-      return hour >= s && hour < e;
-    });
-  }
-
-  // A booking can span several rows; show its Cancel button on the first visible one.
-  function firstVisibleHour(b: Booking) {
-    return Math.max(new Date(b.startTime).getHours(), HOURS[0]);
-  }
+  const hours = visibleHours(bookings, date);
+  const bookingsInHour = (hour: number) => bookings.filter((b) => overlapsHour(b, date, hour));
+  const timeLabel = (b: Booking) => `${toTimeInput(b.startTime)}–${toTimeInput(b.endTime)}`;
 
   // You can cancel your own bookings (managers can cancel anyone's), as long as they haven't ended.
   function canCancel(b: Booking) {
     return (b.bookerId === userId || isManager) && new Date(b.endTime) > new Date();
   }
 
-  // Only a booking that hasn't started can be moved.
+  // Only a booking that hasn't started can be moved. The move form changes times
+  // within the day shown, so a booking that runs past midnight can only be cancelled.
   function canReschedule(b: Booking) {
-    return (b.bookerId === userId || isManager) && new Date(b.startTime) > new Date();
+    return (b.bookerId === userId || isManager) && new Date(b.startTime) > new Date() && staysWithinDay(b, date);
   }
 
   const toTimeInput = (iso: string) => {
@@ -227,111 +218,117 @@ export default function BookingPage() {
         {loading && (
           <div className="p-3 text-sm text-muted-foreground">Loading schedule…</div>
         )}
-        {!loading && HOURS.map((hour) => {
-          const b = bookingForHour(hour);
-          const showCancel = !!b && hour === firstVisibleHour(b) && canCancel(b);
+        {!loading && hours.map((hour) => {
+          const inHour = bookingsInHour(hour);
           return (
             <div
               key={hour}
               className={cn(
-                "flex items-center gap-3 border-b border-border px-4 py-2.5 last:border-b-0",
-                b ? "bg-primary/15" : "bg-card"
+                "flex items-start gap-3 border-b border-border px-4 py-2.5 last:border-b-0",
+                inHour.length > 0 ? "bg-primary/15" : "bg-card"
               )}
             >
-              <span className="w-14 sm:w-16 shrink-0 text-sm text-muted-foreground">
+              <span className="w-14 sm:w-16 shrink-0 pt-0.5 text-sm text-muted-foreground">
                 {String(hour).padStart(2, "0")}:00
               </span>
-              {b ? (
-                <span className="text-sm text-foreground">
-                  Booked — {b.purpose ?? "No purpose given"} ({b.booker.firstName} {b.booker.lastName})
-                </span>
-              ) : (
-                <span className="text-sm text-muted-foreground">Open</span>
-              )}
-
-              {showCancel && b && movingId === b.id && (
-                <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1.5">
-                  <input
-                    type="time"
-                    aria-label="New start time"
-                    value={moveForm.start}
-                    onChange={(e) => setMoveForm({ ...moveForm, start: e.target.value })}
-                    className="h-7 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
-                  />
-                  <span className="text-xs text-muted-foreground">to</span>
-                  <input
-                    type="time"
-                    aria-label="New end time"
-                    value={moveForm.end}
-                    onChange={(e) => setMoveForm({ ...moveForm, end: e.target.value })}
-                    className="h-7 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
-                  />
-                  <Button
-                    size="xs"
-                    className="cursor-pointer"
-                    disabled={savingMoveId === b.id}
-                    onClick={() => saveMove(b.id)}
-                  >
-                    {savingMoveId === b.id ? "Saving…" : "Save"}
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    className="cursor-pointer"
-                    disabled={savingMoveId === b.id}
-                    onClick={() => setMovingId(null)}
-                  >
-                    Back
-                  </Button>
-                </div>
-              )}
-
-              {showCancel && b && movingId !== b.id && (
-                <div className="ml-auto flex shrink-0 gap-1.5">
-                  {confirmId === b.id ? (
-                    <>
-                      <Button
-                        size="xs"
-                        variant="destructive"
-                        className="cursor-pointer"
-                        disabled={cancellingId === b.id}
-                        onClick={() => cancelBooking(b.id)}
-                      >
-                        {cancellingId === b.id ? "Cancelling…" : "Confirm cancel"}
-                      </Button>
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        className="cursor-pointer"
-                        disabled={cancellingId === b.id}
-                        onClick={() => setConfirmId(null)}
-                      >
-                        Keep
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      {canReschedule(b) && (
-                        <Button size="xs" variant="outline" className="cursor-pointer" onClick={() => startMove(b)}>
-                          Reschedule
-                        </Button>
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                {inHour.length === 0 && <span className="text-sm text-muted-foreground">Open</span>}
+                {inHour.map((b) => {
+                  // A booking can span several rows; its buttons sit on the first one.
+                  const showCancel = hour === firstHourOf(b, date) && canCancel(b);
+                  return (
+                    <div key={b.id} className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm text-foreground">
+                        Booked {timeLabel(b)} — {b.purpose ?? "No purpose given"} ({b.booker.firstName}{" "}
+                        {b.booker.lastName})
+                      </span>
+                      {showCancel && movingId === b.id && (
+                        <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1.5">
+                          <input
+                            type="time"
+                            aria-label="New start time"
+                            value={moveForm.start}
+                            onChange={(e) => setMoveForm({ ...moveForm, start: e.target.value })}
+                            className="h-7 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+                          />
+                          <span className="text-xs text-muted-foreground">to</span>
+                          <input
+                            type="time"
+                            aria-label="New end time"
+                            value={moveForm.end}
+                            onChange={(e) => setMoveForm({ ...moveForm, end: e.target.value })}
+                            className="h-7 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+                          />
+                          <Button
+                            size="xs"
+                            className="cursor-pointer"
+                            disabled={savingMoveId === b.id}
+                            onClick={() => saveMove(b.id)}
+                          >
+                            {savingMoveId === b.id ? "Saving…" : "Save"}
+                          </Button>
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            className="cursor-pointer"
+                            disabled={savingMoveId === b.id}
+                            onClick={() => setMovingId(null)}
+                          >
+                            Back
+                          </Button>
+                        </div>
                       )}
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        className="cursor-pointer"
-                        onClick={() => {
-                          setError(null);
-                          setNotice(null);
-                          setConfirmId(b.id);
-                        }}
-                      >
-                        Cancel booking
-                      </Button>
-                    </>
-                  )}
-                </div>
-              )}
+
+                      {showCancel && movingId !== b.id && (
+                        <div className="ml-auto flex shrink-0 gap-1.5">
+                          {confirmId === b.id ? (
+                            <>
+                              <Button
+                                size="xs"
+                                variant="destructive"
+                                className="cursor-pointer"
+                                disabled={cancellingId === b.id}
+                                onClick={() => cancelBooking(b.id)}
+                              >
+                                {cancellingId === b.id ? "Cancelling…" : "Confirm cancel"}
+                              </Button>
+                              <Button
+                                size="xs"
+                                variant="outline"
+                                className="cursor-pointer"
+                                disabled={cancellingId === b.id}
+                                onClick={() => setConfirmId(null)}
+                              >
+                                Keep
+                              </Button>
+                            </>
+                          ) : (
+                            <>
+                              {canReschedule(b) && (
+                                <Button size="xs" variant="outline" className="cursor-pointer" onClick={() => startMove(b)}>
+                                  Reschedule
+                                </Button>
+                              )}
+                              <Button
+                                size="xs"
+                                variant="outline"
+                                className="cursor-pointer"
+                                onClick={() => {
+                                  setError(null);
+                                  setNotice(null);
+                                  setConfirmId(b.id);
+                                }}
+                              >
+                                Cancel booking
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           );
         })}
