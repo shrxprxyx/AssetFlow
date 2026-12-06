@@ -5,11 +5,12 @@ import { useSession } from "next-auth/react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { LoadingState, EmptyState } from "@/components/ui";
+import { ErrorState } from "@/components/error-state";
 import { cn } from "@/utils/utils";
 import { TransferApprovals } from "@/components/transfer-approvals";
 import { Pager } from "@/components/pager";
 import { SearchSelect } from "@/components/search-select";
-import { jsonBody } from "@/utils/fetchJson";
+import { fetchJson, jsonBody } from "@/utils/fetchJson";
 
 // ── Types ──────────────────────────────────────────────
 
@@ -82,6 +83,7 @@ export default function AllocationsPage() {
   const [allocPage, setAllocPage] = useState(1);
   const [allocTotal, setAllocTotal] = useState(0);
   const [allocLoading, setAllocLoading] = useState(false);
+  const [allocError, setAllocError] = useState("");
   const { data: session } = useSession();
   // Only these roles can hand assets out. (The API enforces this too; this just
   // stops showing a form that would be rejected.)
@@ -122,6 +124,8 @@ export default function AllocationsPage() {
   // History for the selected asset
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const [historyTry, setHistoryTry] = useState(0);
 
   async function refetch() {
     setLoading(true);
@@ -149,8 +153,10 @@ export default function AllocationsPage() {
   useEffect(() => {
     let cancelled = false;
     setAllocLoading(true);
-    fetch(`/api/allocations?status=ACTIVE&page=${allocPage}&pageSize=${ALLOC_PAGE_SIZE}`)
-      .then((r) => r.json())
+    setAllocError("");
+    fetchJson<{ data?: Allocation[]; total?: number }>(
+      `/api/allocations?status=ACTIVE&page=${allocPage}&pageSize=${ALLOC_PAGE_SIZE}`
+    )
       .then((d) => {
         if (cancelled) return;
         const count: number = d.total ?? 0;
@@ -162,8 +168,10 @@ export default function AllocationsPage() {
         setActiveAllocations(d.data ?? []);
         setAllocTotal(count);
       })
-      .catch(() => {
-        if (!cancelled) setActiveAllocations([]);
+      .catch((e: Error) => {
+        if (cancelled) return;
+        setActiveAllocations([]);
+        setAllocError(e.message);
       })
       .finally(() => {
         if (!cancelled) setAllocLoading(false);
@@ -178,13 +186,21 @@ export default function AllocationsPage() {
       setHistory([]);
       return;
     }
+    let cancelled = false;
     setHistoryLoading(true);
-    fetch(`/api/assets/${assetId}/history?pageSize=50`)
-      .then((r) => r.json())
-      .then((d) => setHistory(d.data ?? []))
-      .catch(() => setHistory([]))
-      .finally(() => setHistoryLoading(false));
-  }, [assetId]);
+    setHistoryError("");
+    fetchJson<{ data?: HistoryEntry[] }>(`/api/assets/${assetId}/history?pageSize=50`)
+      .then((d) => !cancelled && setHistory(d.data ?? []))
+      .catch((e: Error) => {
+        if (cancelled) return;
+        setHistory([]);
+        setHistoryError(e.message);
+      })
+      .finally(() => !cancelled && setHistoryLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [assetId, historyTry]);
 
   // After an allocation or return, the chosen asset's holder has changed: reload it.
   useEffect(() => {
@@ -486,7 +502,9 @@ export default function AllocationsPage() {
           {/* Active allocations */}
           <div>
             <h2 className="text-lg font-semibold text-foreground mb-3">Active Allocations</h2>
-            {activeAllocations.length === 0 ? (
+            {allocError ? (
+              <ErrorState message={allocError} onRetry={refetch} />
+            ) : activeAllocations.length === 0 ? (
               <Card>
                 <CardContent className="pt-6">
                   <EmptyState title="No active allocations" description="Allocate an asset above to get started." />
@@ -647,6 +665,8 @@ export default function AllocationsPage() {
               </h2>
               {historyLoading ? (
                 <LoadingState message="Loading history..." />
+              ) : historyError ? (
+                <ErrorState message={historyError} onRetry={() => setHistoryTry((n) => n + 1)} />
               ) : history.length === 0 ? (
                 <Card>
                   <CardContent className="pt-6">

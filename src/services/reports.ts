@@ -16,35 +16,29 @@ function monthLabel(d: Date) {
 // "belonging" to a department if it has ever been allocated to someone
 // in that department (its most recent allocation determines the dept).
 export async function getUtilizationByDepartment() {
-  const departments = await prisma.department.findMany({
-    where: { status: "ACTIVE" },
-    orderBy: { name: "asc" },
-  });
+  // Grouped in the database: one row per department, however many allocations
+  // there have ever been. DISTINCT ON keeps each asset's latest allocation.
+  const rows = await prisma.$queryRaw<{ department: string; total: number; allocated: number }[]>`
+    SELECT d."name" AS department,
+           COUNT(*)::int AS total,
+           (COUNT(*) FILTER (WHERE l."status" = 'ACTIVE'))::int AS allocated
+    FROM (
+      SELECT DISTINCT ON ("assetId") "assetId", "holderId", "status"
+      FROM "Allocation"
+      ORDER BY "assetId", "allocatedDate" DESC, "id" DESC
+    ) l
+    JOIN "User" u ON u."id" = l."holderId"
+    JOIN "Department" d ON d."id" = u."departmentId" AND d."status" = 'ACTIVE'
+    GROUP BY d."id", d."name"
+    ORDER BY d."name" ASC
+  `;
 
-  const allocations = await prisma.allocation.findMany({
-    include: { holder: { select: { departmentId: true } }, asset: { select: { id: true, status: true } } },
-    orderBy: { allocatedDate: "desc" },
-  });
-
-  // Latest allocation per asset decides which department "owns" it for reporting.
-  const latestByAsset = new Map<number, (typeof allocations)[number]>();
-  for (const a of allocations) {
-    if (!latestByAsset.has(a.assetId)) latestByAsset.set(a.assetId, a);
-  }
-
-  const result = departments.map((dept) => {
-    const deptAssets = [...latestByAsset.values()].filter((a) => a.holder?.departmentId === dept.id);
-    const total = deptAssets.length;
-    const allocated = deptAssets.filter((a) => a.status === "ACTIVE").length;
-    return {
-      department: dept.name,
-      total,
-      allocated,
-      utilizationPct: total > 0 ? Math.round((allocated / total) * 100) : 0,
-    };
-  });
-
-  return result.filter((r) => r.total > 0);
+  return rows.map((r) => ({
+    department: r.department,
+    total: r.total,
+    allocated: r.allocated,
+    utilizationPct: r.total > 0 ? Math.round((r.allocated / r.total) * 100) : 0,
+  }));
 }
 
 // ── Maintenance frequency over time ─────────────────────────────────
@@ -76,27 +70,31 @@ export async function getMaintenanceFrequency() {
 
 // ── Most-used assets (bookings + allocations) ───────────────────────
 export async function getMostUsedAssets(limit = 10) {
-  const assets = await prisma.asset.findMany({
-    select: {
-      id: true,
-      assetTag: true,
-      name: true,
-      _count: { select: { bookings: true, allocations: true } },
-    },
-  });
+  // Counted and ranked in the database; only the top `limit` rows come back.
+  const rows = await prisma.$queryRaw<
+    { id: number; assetTag: string; name: string; bookingCount: number; allocationCount: number }[]
+  >`
+    SELECT a."id", a."assetTag", a."name",
+           COALESCE(b.n, 0)::int AS "bookingCount",
+           COALESCE(al.n, 0)::int AS "allocationCount"
+    FROM "Asset" a
+    LEFT JOIN (SELECT "resourceId", COUNT(*) AS n FROM "ResourceBooking" GROUP BY "resourceId") b
+      ON b."resourceId" = a."id"
+    LEFT JOIN (SELECT "assetId", COUNT(*) AS n FROM "Allocation" GROUP BY "assetId") al
+      ON al."assetId" = a."id"
+    WHERE COALESCE(b.n, 0) + COALESCE(al.n, 0) > 0
+    ORDER BY COALESCE(b.n, 0) + COALESCE(al.n, 0) DESC, a."id" ASC
+    LIMIT ${limit}
+  `;
 
-  return assets
-    .map((a) => ({
-      assetId: a.id,
-      assetTag: a.assetTag,
-      name: a.name,
-      bookingCount: a._count.bookings,
-      allocationCount: a._count.allocations,
-      totalUsage: a._count.bookings + a._count.allocations,
-    }))
-    .filter((a) => a.totalUsage > 0)
-    .sort((a, b) => b.totalUsage - a.totalUsage)
-    .slice(0, limit);
+  return rows.map((r) => ({
+    assetId: r.id,
+    assetTag: r.assetTag,
+    name: r.name,
+    bookingCount: r.bookingCount,
+    allocationCount: r.allocationCount,
+    totalUsage: r.bookingCount + r.allocationCount,
+  }));
 }
 
 // ── Idle assets (available, never allocated) ────────────────────────

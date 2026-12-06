@@ -399,6 +399,8 @@ Assets and maintenance requests can carry a photo. The form uploads the file to 
 | **Department Head** | View department assets (owned by the department, held by it or its people, or held by themselves) and free stock to hand out, approve department transfer requests, allocate within their department, book shared resources, open the audit cycles they are assigned to (no reports) |
 | **Employee** | View the assets they hold, book resources, raise maintenance requests, request transfers and returns |
 
+There is no separate "allocation request": an Employee asks for an asset someone else holds with a transfer request, which the holder's Department Head or an Asset Manager approves. A Department Head hands out assets directly, but only to people or the department of their own department.
+
 The asset registry, an asset's detail and its history follow these rules; an asset you may not see answers `404`. To ask for an asset someone else holds, or to report one broken, a form finds it with `GET /api/assets/lookup`, which shows only its tag, name and status, never who holds it.
 
 ### Screens
