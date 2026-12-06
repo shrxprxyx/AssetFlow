@@ -473,7 +473,7 @@ Base URL: `/api` (route handlers under `src/app/api/`). Sessions use NextAuth's 
 | `GET` / `POST` | `/api/bookings` | Signed in | Day view (`?resourceId=` plus `from` and `to` for the viewer's own day, at most 48 h; or `date=YYYY-MM-DD` for that day in UTC) / book (not in the past, max 12 h, `409 booking_overlap`); a Department Head can send `onBehalfOfDepartment: true` to book for their own department (`403` for anyone else) |
 | `PATCH` | `/api/bookings/:id` | Booker, Admin, Asset Manager | Reschedule a booking that has not started; same overlap rules; re-arms the reminder |
 | `DELETE` | `/api/bookings/:id` | Booker, Admin, Asset Manager | Cancel an upcoming or in-progress booking |
-| `GET` / `POST` | `/api/maintenance-requests` | Signed in | List / raise |
+| `GET` / `POST` | `/api/maintenance-requests` | Signed in | List / raise. Any signed-in user can raise a request for any asset they can find (not only ones they hold), so a broken shared room or desk can be reported by anyone; an Asset Manager approves or rejects it before work starts |
 | `PATCH` | `/api/maintenance-requests/:id` | Managers, assigned technician | Approve, reject, assign, start, resolve |
 | `GET` / `POST` | `/api/audit-cycles` | Admin, Asset Manager, Dept Head (read) / Admin (create) | Cycles (a Department Head sees only those they audit); create takes `auditorIds` and, for `LOCATION` scope, `scopeLocation` |
 | `GET` | `/api/audit-cycles/:id` | Admin, Asset Manager, Dept Head (assigned) | One cycle with its checklist, auditors and what the caller may do |
