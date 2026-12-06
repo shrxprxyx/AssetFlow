@@ -17,7 +17,10 @@ export async function getBookingsForResource(resourceId: number, from: Date, to:
       startTime: { lt: to },
       endTime: { gt: from },
     },
-    include: { booker: { select: { firstName: true, lastName: true } } },
+    include: {
+      booker: { select: { firstName: true, lastName: true } },
+      onBehalfOfDept: { select: { name: true } },
+    },
     orderBy: { startTime: "asc" },
   });
 }
@@ -69,7 +72,9 @@ export async function createBooking(
   endTime: Date,
   purpose?: string,
   /** Recorded in the same transaction as the booking (see services/outbox.ts). */
-  activity?: ActivityFor<ResourceBooking>
+  activity?: ActivityFor<ResourceBooking>,
+  /** The department the booking is for, when a Department Head books on its behalf. */
+  onBehalfOfDeptId?: number
 ) {
   checkWindow(startTime, endTime);
 
@@ -112,7 +117,7 @@ export async function createBooking(
       }
 
       const booking = await tx.resourceBooking.create({
-        data: { resourceId, bookerId, startTime, endTime, purpose, status: "UPCOMING" },
+        data: { resourceId, bookerId, startTime, endTime, purpose, onBehalfOfDeptId, status: "UPCOMING" },
       });
       return { booking, eventId: await recordFor(tx, activity, booking) };
     });

@@ -63,7 +63,19 @@ export async function POST(req: NextRequest) {
   if (!json.ok) return json.response;
   const parsed = bookingSchema.safeParse(json.body);
   if (!parsed.success) return validationError(parsed.error);
-  const { resourceId, startTime, endTime, purpose } = parsed.data;
+  const { resourceId, startTime, endTime, purpose, onBehalfOfDepartment } = parsed.data;
+
+  // Only a Department Head books for a department, and only their own.
+  let onBehalfOfDeptId: number | undefined;
+  if (onBehalfOfDepartment) {
+    if (guard.user.role !== "DEPARTMENT_HEAD" || !guard.user.departmentId) {
+      return NextResponse.json(
+        { error: "forbidden", message: "Only a Department Head with a department can book on its behalf" },
+        { status: 403 }
+      );
+    }
+    onBehalfOfDeptId = guard.user.departmentId;
+  }
 
   try {
     const booking = await createBooking(resourceId, bookerId, startTime, endTime, purpose, (b) => ({
@@ -71,7 +83,7 @@ export async function POST(req: NextRequest) {
       actorId: bookerId,
       resourceType: "ResourceBooking",
       resourceId: b.id,
-    }));
+    }), onBehalfOfDeptId);
     return NextResponse.json({ booking }, { status: 201 });
   } catch (e) {
     // createBooking throws { status, body } for expected failures

@@ -14,6 +14,7 @@ type Booking = {
   endTime: string;
   purpose: string | null;
   booker: { firstName: string; lastName: string };
+  onBehalfOfDept: { name: string } | null;
 };
 
 // Local calendar date (toISOString() would give the UTC date, which is
@@ -26,6 +27,7 @@ function toLocalDateInput(d: Date) {
 export default function BookingPage() {
   const { data: session } = useSession();
   const userId = Number(session?.user?.id);
+  const isDeptHead = session?.user?.role === "DEPARTMENT_HEAD";
   const isManager = session?.user?.role === "ADMIN" || session?.user?.role === "ASSET_MANAGER";
 
   const [resources, setResources] = useState<Resource[]>([]);
@@ -38,7 +40,7 @@ export default function BookingPage() {
   const [submitting, setSubmitting] = useState(false);
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [cancellingId, setCancellingId] = useState<number | null>(null);
-  const [form, setForm] = useState({ start: "10:00", end: "11:00", purpose: "" });
+  const [form, setForm] = useState({ start: "10:00", end: "11:00", purpose: "", forDepartment: false });
   const [movingId, setMovingId] = useState<number | null>(null);
   const [moveForm, setMoveForm] = useState({ start: "10:00", end: "11:00" });
   const [savingMoveId, setSavingMoveId] = useState<number | null>(null);
@@ -149,6 +151,7 @@ export default function BookingPage() {
           startTime: start.toISOString(),
           endTime: end.toISOString(),
           purpose: form.purpose || undefined,
+          onBehalfOfDepartment: isDeptHead && form.forDepartment ? true : undefined,
         }),
       });
       const data = await res.json();
@@ -157,7 +160,7 @@ export default function BookingPage() {
         return;
       }
       setNotice("Booking confirmed.");
-      setForm({ start: "10:00", end: "11:00", purpose: "" });
+      setForm({ start: "10:00", end: "11:00", purpose: "", forDepartment: false });
       refetch();
     } finally {
       setSubmitting(false);
@@ -240,7 +243,8 @@ export default function BookingPage() {
                     <div key={b.id} className="flex flex-wrap items-center gap-2">
                       <span className="text-sm text-foreground">
                         Booked {timeLabel(b)} — {b.purpose ?? "No purpose given"} ({b.booker.firstName}{" "}
-                        {b.booker.lastName})
+                        {b.booker.lastName}
+                        {b.onBehalfOfDept ? `, for ${b.onBehalfOfDept.name}` : ""})
                       </span>
                       {showCancel && movingId === b.id && (
                         <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1.5">
@@ -379,6 +383,16 @@ export default function BookingPage() {
             className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
           />
         </div>
+        {isDeptHead && (
+          <label className="flex items-center gap-2 text-sm text-foreground h-9">
+            <input
+              type="checkbox"
+              checked={form.forDepartment}
+              onChange={(e) => setForm({ ...form, forDepartment: e.target.checked })}
+            />
+            Book for my department
+          </label>
+        )}
         <Button
           onClick={submitBooking}
           disabled={submitting || !resourceId}

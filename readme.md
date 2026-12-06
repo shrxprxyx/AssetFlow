@@ -399,7 +399,7 @@ Assets and maintenance requests can carry a photo. The form uploads the file to 
 |---|---|
 | **Admin** | Departments, categories, audit cycles, employee and role management, everything an Asset Manager can do |
 | **Asset Manager** | Register, edit and allocate assets, approve or decline return requests, lost / found / retire / dispose, approve transfers and maintenance, cancel any booking, record audit findings |
-| **Department Head** | View department assets (owned by the department, held by it or its people, or held by themselves) and free stock to hand out, approve department transfer requests, allocate within their department, book shared resources, open the audit cycles they are assigned to (no reports) |
+| **Department Head** | View department assets (owned by the department, held by it or its people, or held by themselves) and free stock to hand out, approve department transfer requests, allocate within their department, book shared resources (for themselves or on behalf of their department), open the audit cycles they are assigned to (no reports) |
 | **Employee** | View the assets they hold, book resources, raise maintenance requests, request transfers and returns |
 
 There is no separate "allocation request": an Employee asks for an asset someone else holds with a transfer request, which the holder's Department Head or an Asset Manager approves. A Department Head hands out assets directly, but only to people or the department of their own department.
@@ -470,7 +470,7 @@ Base URL: `/api` (route handlers under `src/app/api/`). Sessions use NextAuth's 
 | `POST` | `/api/allocations/transfer` | Signed in | Request a transfer (managers' own requests are approved immediately) |
 | `PATCH` | `/api/transfers/:id` | Approvers / requester | `{ "action": "approve" \| "reject" \| "cancel" }` |
 | `GET` | `/api/transfers` | Signed in | Transfer requests you are involved in or responsible for; `?status=PENDING\|ALL` |
-| `GET` / `POST` | `/api/bookings` | Signed in | Day view (`?resourceId=` plus `from` and `to` for the viewer's own day, at most 48 h; or `date=YYYY-MM-DD` for that day in UTC) / book (not in the past, max 12 h, `409 booking_overlap`) |
+| `GET` / `POST` | `/api/bookings` | Signed in | Day view (`?resourceId=` plus `from` and `to` for the viewer's own day, at most 48 h; or `date=YYYY-MM-DD` for that day in UTC) / book (not in the past, max 12 h, `409 booking_overlap`); a Department Head can send `onBehalfOfDepartment: true` to book for their own department (`403` for anyone else) |
 | `PATCH` | `/api/bookings/:id` | Booker, Admin, Asset Manager | Reschedule a booking that has not started; same overlap rules; re-arms the reminder |
 | `DELETE` | `/api/bookings/:id` | Booker, Admin, Asset Manager | Cancel an upcoming or in-progress booking |
 | `GET` / `POST` | `/api/maintenance-requests` | Signed in | List / raise |
@@ -504,7 +504,7 @@ The dashboard's **Maintenance Today** counts requests that are approved or in pr
 | `AssetHistory` | assetId, fromStatus, toStatus, actorId, reason | Immutable log of every status transition |
 | `Allocation` | assetId, holderId, expectedReturnDate, status, returnRequestedAt, requestedCondition, requestedNotes | **Partial unique index: one `ACTIVE` allocation per asset**; index on `(assetId, status)` |
 | `TransferRequest` | assetId, fromHolderId, toHolderId, status | Pending, approved, rejected, cancelled |
-| `ResourceBooking` | resourceId, bookerId, startTime, endTime, status, reminderSent | **Exclusion constraint: no overlapping non-cancelled bookings per resource** |
+| `ResourceBooking` | resourceId, bookerId, onBehalfOfDeptId, startTime, endTime, status, reminderSent | **Exclusion constraint: no overlapping non-cancelled bookings per resource** |
 | `MaintenanceRequest` | assetId, requesterId, priority, status, technicianId | Pending, Approved, In Progress, Resolved / Rejected |
 | `AuditCycle` | name, scopeType, scopeId, scopeLocation, startDate, endDate, status | Scope is `ALL`, a department, or a location text |
 | `AuditAssignment` | cycleId, auditorId | One row per assigned auditor; only they can record findings |

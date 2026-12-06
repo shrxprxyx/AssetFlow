@@ -176,6 +176,7 @@ model Department {
   employees       User[]       @relation("DeptEmployees")
   assets          Asset[]      @relation("AssetOwner")
   allocationsHeld Allocation[] @relation("AllocationHolderDept")
+  bookingsMade    ResourceBooking[] @relation("BookingOnBehalfOf")
 
   @@index([status])
   @@index([parentDeptId])
@@ -316,6 +317,8 @@ model ResourceBooking {
   startTime    DateTime
   endTime      DateTime
   purpose      String?
+  // Set when a Department Head books for their department; the booker is still recorded.
+  onBehalfOfDeptId Int?
   status       BookingStatus @default(UPCOMING)
   reminderSent Boolean       @default(false)
   createdAt    DateTime      @default(now())
@@ -323,6 +326,7 @@ model ResourceBooking {
 
   resource Asset @relation(fields: [resourceId], references: [id])
   booker   User  @relation(fields: [bookerId], references: [id])
+  onBehalfOfDept Department? @relation("BookingOnBehalfOf", fields: [onBehalfOfDeptId], references: [id], onDelete: SetNull)
   // Overlap prevention: row lock in lib/bookings.ts plus the gist exclusion
   // constraint "booking_no_overlap" (raw SQL migration). Prisma can't declare it.
 
