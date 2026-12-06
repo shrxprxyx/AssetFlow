@@ -8,6 +8,7 @@ import { LoadingState, EmptyState } from "@/components/ui";
 import { cn } from "@/utils/utils";
 import { Pager } from "@/components/pager";
 import { SearchSelect } from "@/components/search-select";
+import { jsonBody } from "@/utils/fetchJson";
 
 const PAGE_SIZE = 20;
 
@@ -77,7 +78,7 @@ export function TransferApprovals({
         fetch(`/api/transfers?status=ALL&page=${page}&pageSize=${PAGE_SIZE}`),
         fetch("/api/transfers?status=PENDING&pageSize=1"),
       ]);
-      const data = await res.json();
+      const data = await jsonBody(res);
       if (!res.ok) throw new Error(data.message || data.error || "Failed to load transfer requests");
       const count: number = data.total ?? 0;
       // The page we were on no longer exists (the list shrank): go to the last one.
@@ -109,7 +110,7 @@ export function TransferApprovals({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action }),
       });
-      const data = await res.json();
+      const data = await jsonBody(res);
       if (!res.ok) throw new Error(data.message || data.error || "Something went wrong");
       const message =
         action === "approve"
@@ -146,7 +147,7 @@ export function TransferApprovals({
           reason: reason || undefined,
         }),
       });
-      const data = await res.json();
+      const data = await jsonBody(res);
       if (!res.ok) throw new Error(data.message || data.error || "Failed to submit request");
       const message = data.message || "Transfer request submitted.";
       setNotice(message);

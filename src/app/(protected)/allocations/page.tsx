@@ -9,6 +9,7 @@ import { cn } from "@/utils/utils";
 import { TransferApprovals } from "@/components/transfer-approvals";
 import { Pager } from "@/components/pager";
 import { SearchSelect } from "@/components/search-select";
+import { jsonBody } from "@/utils/fetchJson";
 
 // ── Types ──────────────────────────────────────────────
 
@@ -234,7 +235,7 @@ export default function AllocationsPage() {
           expectedReturnDate: expectedReturnDate || undefined,
         }),
       });
-      const data = await res.json();
+      const data = await jsonBody(res);
 
       if (res.status === 409) {
         // Conflict — asset already has an active allocation.
@@ -272,7 +273,7 @@ export default function AllocationsPage() {
           reason: transferReason || undefined,
         }),
       });
-      const data = await res.json();
+      const data = await jsonBody(res);
       if (!res.ok) throw new Error(data.message || data.error || "Failed to transfer asset");
 
       setNotice(data.message || "Asset transferred successfully.");
@@ -301,7 +302,7 @@ export default function AllocationsPage() {
           returnNotes: returnNotes[allocationId] || undefined,
         }),
       });
-      const data = await res.json();
+      const data = await jsonBody(res);
       if (!res.ok) throw new Error(data.message || data.error || "Failed to mark asset returned");
 
       setNotice("Asset marked as returned.");

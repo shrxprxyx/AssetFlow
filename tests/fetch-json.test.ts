@@ -27,3 +27,12 @@ describe("fetchJson", () => {
     await expect(fetchJson("/x")).rejects.toThrow("Can't reach the server");
   });
 });
+
+describe("jsonBody", () => {
+  it("returns the body, or an empty object when the response is not JSON", async () => {
+    const { jsonBody } = await import("@/utils/fetchJson");
+    expect(await jsonBody(new Response(JSON.stringify({ message: "No" }), { status: 409 }))).toEqual({ message: "No" });
+    expect(await jsonBody(new Response("<html>Bad Gateway</html>", { status: 502 }))).toEqual({});
+    expect(await jsonBody(new Response("null", { status: 200 }))).toEqual({});
+  });
+});

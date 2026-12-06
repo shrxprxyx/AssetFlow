@@ -18,3 +18,12 @@ export async function fetchJson<T>(url: string): Promise<T> {
   }
   return body as T;
 }
+
+/**
+ * The JSON body of a response from a button press, or {} when there is none
+ * (a proxy's HTML error page, an empty 502). Callers then fall back to their
+ * own "Failed to ..." message instead of showing "Unexpected token <".
+ */
+export async function jsonBody(res: Response): Promise<Record<string, any>> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  return (await res.json().catch(() => null)) ?? {};
+}
