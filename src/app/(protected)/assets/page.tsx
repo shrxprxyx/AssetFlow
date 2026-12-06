@@ -10,7 +10,7 @@ import {
   SortingState,
   useReactTable,
 } from "@tanstack/react-table";
-import { ArrowUpDown, QrCode, ScanLine } from "lucide-react";
+import { ArrowUpDown, History, QrCode, ScanLine } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,6 +20,7 @@ import { LoadingState, EmptyState } from "@/components/ui";
 import { Pager } from "@/components/pager";
 import { PhotoField } from "@/components/photo-field";
 import { AssetQrDialog } from "@/components/asset-qr-dialog";
+import { AssetHistoryDialog } from "@/components/asset-history-dialog";
 import { QrScanner } from "@/components/qr-scanner";
 import { tagFromScan } from "@/utils/qr";
 import { cn } from "@/utils/utils";
@@ -371,6 +372,7 @@ export default function AssetsPage() {
 
   // QR labels: print one for an asset, or scan one to jump to it.
   const [qrAsset, setQrAsset] = useState<Asset | null>(null);
+  const [historyAsset, setHistoryAsset] = useState<Asset | null>(null);
   const [scanning, setScanning] = useState(false);
 
   // Paging
@@ -598,16 +600,28 @@ export default function AssetsPage() {
         header: "QR",
         enableSorting: false,
         cell: ({ row }) => (
-          <Button
-            size="xs"
-            variant="outline"
-            className="cursor-pointer"
-            title="Show this asset's QR label"
-            onClick={() => setQrAsset(row.original)}
-          >
-            <QrCode className="h-3.5 w-3.5" />
-            QR
-          </Button>
+          <div className="flex gap-1">
+            <Button
+              size="xs"
+              variant="outline"
+              className="cursor-pointer"
+              title="Show this asset's QR label"
+              onClick={() => setQrAsset(row.original)}
+            >
+              <QrCode className="h-3.5 w-3.5" />
+              QR
+            </Button>
+            <Button
+              size="xs"
+              variant="outline"
+              className="cursor-pointer"
+              title="Show this asset's allocation and maintenance history"
+              onClick={() => setHistoryAsset(row.original)}
+            >
+              <History className="h-3.5 w-3.5" />
+              History
+            </Button>
+          </div>
         ),
       },
     ];
@@ -993,6 +1007,7 @@ export default function AssetsPage() {
       <Pager page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} disabled={loading} noun="assets" />
 
       {qrAsset && <AssetQrDialog asset={qrAsset} onClose={() => setQrAsset(null)} />}
+      {historyAsset && <AssetHistoryDialog asset={historyAsset} onClose={() => setHistoryAsset(null)} />}
       {scanning && <QrScanner onResult={onScanned} onClose={() => setScanning(false)} />}
     </div>
   );

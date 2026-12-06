@@ -39,6 +39,9 @@ type Allocation = {
   holderType: "EMPLOYEE" | "DEPARTMENT";
   allocatedDate: string;
   expectedReturnDate: string | null;
+  returnRequestedAt?: string | null;
+  requestedCondition?: "GOOD" | "FAIR" | "POOR" | null;
+  requestedNotes?: string | null;
   status: string;
   holder?: { id: number; firstName: string; lastName: string; email: string } | null;
   asset?: { id: number; assetTag: string; name: string; status: string } | null;
@@ -84,6 +87,8 @@ export default function AllocationsPage() {
   // stops showing a form that would be rejected.)
   const role = session?.user?.role ?? "";
   const canAllocate = ["ADMIN", "ASSET_MANAGER", "DEPARTMENT_HEAD"].includes(role);
+  // Managers complete returns; everyone else files a request for them to approve.
+  const isManager = role === "ADMIN" || role === "ASSET_MANAGER";
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -305,7 +310,7 @@ export default function AllocationsPage() {
       const data = await jsonBody(res);
       if (!res.ok) throw new Error(data.message || data.error || "Failed to mark asset returned");
 
-      setNotice("Asset marked as returned.");
+      setNotice(res.status === 202 ? "Return requested. An Asset Manager will approve it." : "Asset marked as returned.");
       setReturningId(null);
       refetch();
     } catch (e) {
@@ -313,6 +318,32 @@ export default function AllocationsPage() {
     } finally {
       setSubmittingReturn(null);
     }
+  }
+
+  async function declineReturn(allocationId: number) {
+    setError("");
+    setSubmittingReturn(allocationId);
+    try {
+      const res = await fetch(`/api/allocations/${allocationId}/return`, { method: "DELETE" });
+      const data = await jsonBody(res);
+      if (!res.ok) throw new Error(data.message || data.error || "Failed to decline the return request");
+      setNotice("Return request declined.");
+      refetch();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to decline the return request");
+    } finally {
+      setSubmittingReturn(null);
+    }
+  }
+
+  // Opening a pending request as a manager starts from what the holder reported.
+  function toggleReturn(a: Allocation) {
+    if (returningId === a.id) return setReturningId(null);
+    if (a.returnRequestedAt && a.requestedCondition) {
+      setReturnCondition((c) => ({ ...c, [a.id]: c[a.id] ?? a.requestedCondition! }));
+      setReturnNotes((n) => ({ ...n, [a.id]: n[a.id] ?? a.requestedNotes ?? "" }));
+    }
+    setReturningId(a.id);
   }
 
   return (
@@ -511,14 +542,37 @@ export default function AllocationsPage() {
                                 )}
                               </td>
                               <td className="px-4 py-3 text-right">
-                                <Button
-                                  className="cursor-pointer"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => setReturningId(returningId === a.id ? null : a.id)}
-                                >
-                                  {returningId === a.id ? "Cancel" : "Mark Returned"}
-                                </Button>
+                                {a.returnRequestedAt && !isManager ? (
+                                  <Pill className="bg-muted text-muted-foreground">Return requested</Pill>
+                                ) : (
+                                  <div className="flex justify-end gap-2">
+                                    {a.returnRequestedAt && (
+                                      <Button
+                                        className="cursor-pointer"
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={submittingReturn === a.id}
+                                        onClick={() => declineReturn(a.id)}
+                                      >
+                                        Decline
+                                      </Button>
+                                    )}
+                                    <Button
+                                      className="cursor-pointer"
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => toggleReturn(a)}
+                                    >
+                                      {returningId === a.id
+                                        ? "Cancel"
+                                        : a.returnRequestedAt
+                                          ? "Review Return"
+                                          : isManager
+                                            ? "Mark Returned"
+                                            : "Request Return"}
+                                    </Button>
+                                  </div>
+                                )}
                               </td>
                             </tr>
                             {returningId === a.id && (
@@ -550,7 +604,7 @@ export default function AllocationsPage() {
                                       disabled={submittingReturn === a.id}
                                       onClick={() => markReturned(a.id)}
                                     >
-                                      {submittingReturn === a.id ? "Submitting..." : "Confirm Return"}
+                                      {submittingReturn === a.id ? "Submitting..." : isManager ? "Confirm Return" : "Send Request"}
                                     </Button>
                                   </div>
                                 </td>

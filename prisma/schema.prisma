@@ -261,6 +261,12 @@ model Allocation {
   returnedDate       DateTime?
   returnCondition    AssetCondition?
   returnNotes        String?
+  // A holder who is not a manager asks to return the asset; an Asset Manager
+  // approves it (completing the return) or declines it. The request keeps the
+  // allocation ACTIVE, so the one-active-allocation index still protects it.
+  returnRequestedAt  DateTime?
+  requestedCondition AssetCondition?
+  requestedNotes     String?
   status             AllocationStatus @default(ACTIVE)
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt

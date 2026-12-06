@@ -125,6 +125,20 @@ export async function createNotificationsFor(
       break;
     }
 
+    // A holder asked to return an asset: the managers approve it.
+    case "return_requested": {
+      const al = rid ? await db.allocation.findUnique({ where: { id: rid }, select: { assetId: true } }) : null;
+      if (!al) break;
+      add(await staffIds(db, opts.actorId), `A return request for ${await assetLabel(db, al.assetId)} is waiting for your approval.`);
+      break;
+    }
+    case "return_declined": {
+      const al = rid ? await db.allocation.findUnique({ where: { id: rid }, select: { assetId: true, holderId: true } }) : null;
+      if (!al) break;
+      add([al.holderId], `Your return request for ${await assetLabel(db, al.assetId)} was declined.`, true);
+      break;
+    }
+
     case "maintenance_raised": {
       const ids = await staffIds(db, opts.actorId);
       add(ids, "A new maintenance request was raised.");

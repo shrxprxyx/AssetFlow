@@ -395,7 +395,7 @@ Assets and maintenance requests can carry a photo. The form uploads the file to 
 | Role | Capabilities |
 |---|---|
 | **Admin** | Departments, categories, audit cycles, employee and role management, everything an Asset Manager can do |
-| **Asset Manager** | Register, edit and allocate assets, lost / found / retire / dispose, approve transfers and maintenance, cancel any booking, record audit findings |
+| **Asset Manager** | Register, edit and allocate assets, approve or decline return requests, lost / found / retire / dispose, approve transfers and maintenance, cancel any booking, record audit findings |
 | **Department Head** | View department assets (owned by the department, held by it or its people, or held by themselves) and free stock to hand out, approve department transfer requests, allocate within their department, book shared resources, open the audit cycles they are assigned to (no reports) |
 | **Employee** | View the assets they hold, book resources, raise maintenance requests, request transfers and returns |
 
@@ -457,9 +457,11 @@ Base URL: `/api` (route handlers under `src/app/api/`). Sessions use NextAuth's 
 | `GET` / `PATCH` | `/api/assets/:id` | Signed in (assets you may see) / Admin, Asset Manager | Read / edit details (`departmentId` can be set, changed or cleared with `null`) |
 | `POST` | `/api/assets/:id/status` | Admin, Asset Manager | Lost, found, retire, dispose |
 | `GET` | `/api/assets/:id/history` | Signed in (assets you may see) | Status history |
+| `GET` | `/api/assets/:id/records` | Signed in (assets you may see) | Allocation history and maintenance history of the asset, newest first (the **History** button in the asset directory) |
 | `GET` | `/api/activity` | Signed in | Paginated audit log; `?category=ALERTS\|APPROVALS\|BOOKINGS` |
 | `POST` | `/api/allocations` | Admin, Asset Manager, Dept Head | `409 asset_already_allocated` if held; department heads only within their department |
-| `POST` | `/api/allocations/:id/return` | Holder / manager | Marks returned, records condition, asset back to `AVAILABLE` |
+| `POST` | `/api/allocations/:id/return` | Holder, Dept Head / Admin, Asset Manager | A manager completes the return (condition and notes recorded, asset back to `AVAILABLE`, also approving a pending request). A holder or Department Head files a return **request** instead (`202`; the allocation stays `ACTIVE`); a second request while one waits is `409` |
+| `DELETE` | `/api/allocations/:id/return` | Admin, Asset Manager | Declines a pending return request; the holder keeps the asset |
 | `POST` | `/api/allocations/transfer` | Signed in | Request a transfer (managers' own requests are approved immediately) |
 | `PATCH` | `/api/transfers/:id` | Approvers / requester | `{ "action": "approve" \| "reject" \| "cancel" }` |
 | `GET` | `/api/transfers` | Signed in | Transfer requests you are involved in or responsible for; `?status=PENDING\|ALL` |
@@ -493,7 +495,7 @@ Base URL: `/api` (route handlers under `src/app/api/`). Sessions use NextAuth's 
 | `AssetCategory` | name, description, customFields (JSON list of `{ key, label, type, required }`) | `name` unique; at most 20 fields, keys unique |
 | `Asset` | assetTag, categoryId, departmentId, serialNumber, condition, location, isBookable, status, customValues (JSON, keyed by the category's field keys) | `assetTag` and `serialNumber` unique; `departmentId` is the owning department (optional, stays put while the asset is lent out; the holder is the active `Allocation`); a department that owns assets cannot be deleted |
 | `AssetHistory` | assetId, fromStatus, toStatus, actorId, reason | Immutable log of every status transition |
-| `Allocation` | assetId, holderId, expectedReturnDate, status | **Partial unique index: one `ACTIVE` allocation per asset**; index on `(assetId, status)` |
+| `Allocation` | assetId, holderId, expectedReturnDate, status, returnRequestedAt, requestedCondition, requestedNotes | **Partial unique index: one `ACTIVE` allocation per asset**; index on `(assetId, status)` |
 | `TransferRequest` | assetId, fromHolderId, toHolderId, status | Pending, approved, rejected, cancelled |
 | `ResourceBooking` | resourceId, bookerId, startTime, endTime, status, reminderSent | **Exclusion constraint: no overlapping non-cancelled bookings per resource** |
 | `MaintenanceRequest` | assetId, requesterId, priority, status, technicianId | Pending, Approved, In Progress, Resolved / Rejected |

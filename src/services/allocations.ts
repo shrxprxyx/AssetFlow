@@ -352,3 +352,54 @@ export async function returnAsset(
     };
   }
 }
+/* =====================================================
+   Return requests
+   A holder who is not a manager asks to return an asset; an Asset Manager
+   approves (returnAsset completes it) or declines. The allocation stays ACTIVE
+   meanwhile, so the one-active-allocation index keeps protecting the asset.
+===================================================== */
+
+export async function requestReturn(
+  allocationId: number,
+  condition: "GOOD" | "FAIR" | "POOR",
+  notes: string | undefined,
+  activity?: ActivityFor<Allocation>
+): Promise<AllocationResult> {
+  let eventId: number | undefined;
+  const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    // Guarded update: a double click or two tabs cannot request twice.
+    const marked = await tx.allocation.updateMany({
+      where: { id: allocationId, status: "ACTIVE", returnRequestedAt: null },
+      data: { returnRequestedAt: new Date(), requestedCondition: condition, requestedNotes: notes },
+    });
+    if (marked.count === 0) {
+      return { success: false, error: "This allocation is closed or already has a return request" };
+    }
+    const updated = await tx.allocation.findUniqueOrThrow({ where: { id: allocationId } });
+    eventId = await recordFor(tx, activity, updated);
+    return { success: true, allocation: updated };
+  });
+  if (eventId) await dispatchActivity(eventId);
+  return result;
+}
+
+export async function declineReturn(
+  allocationId: number,
+  activity?: ActivityFor<Allocation>
+): Promise<AllocationResult> {
+  let eventId: number | undefined;
+  const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    const cleared = await tx.allocation.updateMany({
+      where: { id: allocationId, status: "ACTIVE", returnRequestedAt: { not: null } },
+      data: { returnRequestedAt: null, requestedCondition: null, requestedNotes: null },
+    });
+    if (cleared.count === 0) {
+      return { success: false, error: "There is no pending return request on this allocation" };
+    }
+    const updated = await tx.allocation.findUniqueOrThrow({ where: { id: allocationId } });
+    eventId = await recordFor(tx, activity, updated);
+    return { success: true, allocation: updated };
+  });
+  if (eventId) await dispatchActivity(eventId);
+  return result;
+}
