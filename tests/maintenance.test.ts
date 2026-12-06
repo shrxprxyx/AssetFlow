@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { POST as raise } from "@/app/api/maintenance-requests/route";
+import { GET as list, POST as raise } from "@/app/api/maintenance-requests/route";
 import {
   approveMaintenanceRequest,
   rejectMaintenanceRequest,
@@ -68,6 +68,23 @@ describe("maintenance workflow", () => {
         description: "Something is wrong",
       });
       expect(ok.status).toBe(201);
+    });
+  });
+
+  describe("the board for an assigned technician", () => {
+    it("lists the request with the technician's name, so the screen can name them and offer Start and Resolve", async () => {
+      const tech = await createUser();
+      const asset = await createAsset();
+      const req = await makeRequest(asset.id, employee.id);
+      await approveMaintenanceRequest(req.id, manager.id);
+      await assignTechnician(req.id, tech.id);
+
+      signInAs(tech);
+      const res = await call(list, "GET", "/api/maintenance-requests");
+
+      const row = res.body.data.find((r: { id: number }) => r.id === req.id);
+      expect(row.technicianId).toBe(tech.id);
+      expect(row.technician).toEqual({ firstName: tech.firstName, lastName: tech.lastName });
     });
   });
 

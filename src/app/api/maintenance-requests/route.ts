@@ -45,6 +45,7 @@ export async function GET(req: NextRequest) {
       include: {
         asset: { select: { assetTag: true, name: true } },
         requester: { select: { firstName: true, lastName: true } },
+        technician: { select: { firstName: true, lastName: true } },
       },
     }),
     prisma.maintenanceRequest.count({ where }),

@@ -20,7 +20,10 @@ type MaintenanceRequest = {
   photoUrl?: string | null;
   asset: { assetTag: string; name: string };
   requester: { firstName: string; lastName: string };
+  technician?: { firstName: string; lastName: string } | null;
 };
+
+type Person = { id: number; firstName: string; lastName: string; email: string };
 
 type AssetOption = { id: number; assetTag: string; name: string; status: string };
 
@@ -57,6 +60,9 @@ function stageOf(r: MaintenanceRequest): Stage | "REJECTED" {
 export default function MaintenancePage() {
   const { data: session } = useSession();
   const isManager = session?.user?.role === "ASSET_MANAGER" || session?.user?.role === "ADMIN";
+  const userId = Number(session?.user?.id);
+  // A manager, or the technician assigned to that request, can start and resolve it.
+  const canWork = (r: MaintenanceRequest) => isManager || (r.technicianId !== null && r.technicianId === userId);
 
   const [requests, setRequests] = useState<MaintenanceRequest[]>([]);
   const [page, setPage] = useState(1);
@@ -69,8 +75,8 @@ export default function MaintenancePage() {
   const [form, setForm] = useState({ description: "", priority: "MEDIUM", photoUrl: "" });
   const [submitting, setSubmitting] = useState(false);
 
-  // Per-card ephemeral inputs (technician id to assign, resolution notes to resolve)
-  const [technicianInputs, setTechnicianInputs] = useState<Record<number, string>>({});
+  // Per-card ephemeral inputs (technician to assign, resolution notes to resolve)
+  const [technicianPicks, setTechnicianPicks] = useState<Record<number, Person | null>>({});
   const [resolutionInputs, setResolutionInputs] = useState<Record<number, string>>({});
   const [actingOn, setActingOn] = useState<number | null>(null);
 
@@ -249,6 +255,15 @@ export default function MaintenancePage() {
                       )}
                       <p className="text-xs text-muted-foreground mb-3">
                         Raised by {r.requester.firstName} {r.requester.lastName}
+                        {r.technician && (
+                          <>
+                            <br />
+                            Technician:{" "}
+                            {r.technicianId === userId
+                              ? "you"
+                              : `${r.technician.firstName} ${r.technician.lastName}`}
+                          </>
+                        )}
                       </p>
 
                       {isManager && col.stage === "PENDING" && (
@@ -274,30 +289,27 @@ export default function MaintenancePage() {
                       )}
 
                       {isManager && col.stage === "APPROVED" && (
-                        <div className="flex gap-2">
-                          <input
-                            type="number"
-                            placeholder="Technician user ID"
-                            value={technicianInputs[r.id] ?? ""}
-                            onChange={(e) =>
-                              setTechnicianInputs({ ...technicianInputs, [r.id]: e.target.value })
-                            }
-                            className="h-8 flex-1 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+                        <div className="flex flex-col gap-2">
+                          <SearchSelect<Person>
+                            endpoint="/api/employees"
+                            params={{ status: "ACTIVE" }}
+                            value={technicianPicks[r.id] ?? null}
+                            onChange={(p) => setTechnicianPicks({ ...technicianPicks, [r.id]: p })}
+                            label={(p) => `${p.firstName} ${p.lastName} — ${p.email}`}
+                            placeholder="Search technician by name or email"
                           />
                           <Button
                             className="cursor-pointer"
                             size="sm"
-                            disabled={actingOn === r.id || !technicianInputs[r.id]}
-                            onClick={() =>
-                              patchRequest(r.id, { technicianId: Number(technicianInputs[r.id]) })
-                            }
+                            disabled={actingOn === r.id || !technicianPicks[r.id]}
+                            onClick={() => patchRequest(r.id, { technicianId: technicianPicks[r.id]!.id })}
                           >
                             Assign
                           </Button>
                         </div>
                       )}
 
-                      {isManager && col.stage === "TECHNICIAN_ASSIGNED" && (
+                      {canWork(r) && col.stage === "TECHNICIAN_ASSIGNED" && (
                         <Button
                           className="cursor-pointer"
                           size="sm"
@@ -308,7 +320,7 @@ export default function MaintenancePage() {
                         </Button>
                       )}
 
-                      {isManager && col.stage === "IN_PROGRESS" && (
+                      {canWork(r) && col.stage === "IN_PROGRESS" && (
                         <div className="flex flex-col gap-2">
                           <textarea
                             placeholder="Resolution notes…"
