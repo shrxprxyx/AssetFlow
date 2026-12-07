@@ -232,7 +232,8 @@ export default function MaintenancePage() {
                     <Card key={r.id} className="p-4">
                       <div className="flex items-start justify-between gap-2 mb-2">
                         <span className="text-sm font-medium text-foreground">
-                          {r.asset.assetTag} — {r.asset.name}
+                          <span className="block text-xs text-muted-foreground">{r.asset.assetTag}</span>
+                          {r.asset.name}
                         </span>
                         <span
                           className={cn(
